@@ -1,0 +1,13 @@
+{
+  "name": "intelliarchive",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @intelliarchive/web",
+    "build": "npm run build --workspace @intelliarchive/web",
+    "typecheck": "npm run typecheck --workspace @intelliarchive/web"
+  }
+}

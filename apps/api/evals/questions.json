@@ -1,0 +1,17 @@
+[
+  {"question":"What are the four necessary conditions for deadlock?","document":"operating-systems.md","evidence":"circular wait"},
+  {"question":"How does the Banker's algorithm avoid deadlock?","document":"operating-systems.md","evidence":"safe state"},
+  {"question":"What causes the convoy effect in FCFS?","document":"operating-systems.md","evidence":"short processes wait"},
+  {"question":"What is Belady's anomaly in FIFO page replacement?","document":"operating-systems.md","evidence":"increases page faults"},
+  {"question":"What is thrashing in virtual memory?","document":"operating-systems.md","evidence":"excessive page faults"},
+  {"question":"How does BCNF differ from 3NF?","document":"database-systems.md","evidence":"stricter than 3NF"},
+  {"question":"What does atomicity mean for a transaction?","document":"database-systems.md","evidence":"none do"},
+  {"question":"What is a phantom read?","document":"database-systems.md","evidence":"changed set of matching rows"},
+  {"question":"Why use a B+ tree instead of a hash index for range queries?","document":"database-systems.md","evidence":"range queries"},
+  {"question":"What packets make up the TCP three-way handshake?","document":"computer-networks.md","evidence":"SYN-ACK"},
+  {"question":"What do DNS A and AAAA records contain?","document":"computer-networks.md","evidence":"IPv6"},
+  {"question":"What guarantees does UDP lack?","document":"computer-networks.md","evidence":"without built-in delivery"},
+  {"question":"How does photosynthesis work?","document":null},
+  {"question":"Describe mitochondrial respiration","document":null},
+  {"question":"Who invented penicillin?","document":null}
+]

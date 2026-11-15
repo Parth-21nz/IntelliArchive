@@ -1,0 +1,90 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+.secrets/
+credentials.json
+service-account*.json
+*.service-account.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# JavaScript dependencies, build output, and caches
+node_modules/
+.npm-cache/
+.next/
+.turbo/
+.cache/
+out/
+dist/
+build/
+next-env.d.ts
+*.tsbuildinfo
+.eslintcache
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Python environments, bytecode, and tooling caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+.pytest_cache/
+pytest-cache-files-*/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+coverage/
+coverage.xml
+
+# Private runtime data: original uploads, SQLite records, and derived indexes
+/apps/api/data/
+/data/
+/uploads/
+/apps/api/uploads/
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-shm
+*.sqlite3-wal
+
+# Local test reports, scratch files, and logs
+/artifacts/
+/tmp/
+/temp/
+*.log
+*.log.*
+
+# Editor and operating-system files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+
+# Keep source, tests, examples/, evaluation fixtures, documentation,
+# package-lock.json, and Python dependency files in version control.
