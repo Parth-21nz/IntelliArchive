@@ -4,13 +4,26 @@
 
 IntelliArchive is a local-first study workspace built with **Next.js, TypeScript, and FastAPI**. Upload course notes, organize them by subject, and ask questions through a retrieval-augmented generation (RAG) pipeline. Answers link to the supporting document and page so you can check the evidence yourself.
 
-**Status: local MVP.** Document processing, cited chat, saved conversations, optional semantic retrieval, and provider switching are implemented. Cloud accounts, PostgreSQL/pgvector, and public deployment are upcoming milestones.
+[Getting started](#getting-started) · [Using Studio](#using-studio) · [Architecture](#architecture) · [Design decisions](docs/BUILD_STEPS.md) · [Provider setup](docs/PROVIDERS.md) · [Verification](docs/VERIFICATION.md)
 
-[Getting started](#getting-started) · [Architecture](#architecture) · [Design decisions](docs/BUILD_STEPS.md) · [Provider setup](docs/PROVIDERS.md) · [Verification](docs/VERIFICATION.md)
+![Studio study desk showing subject folders, search, and the notes list](docs/images/studio-desk.png)
 
-![IntelliArchive answering a question with Gemini and a clickable source citation](docs/images/study-chat.jpg)
+## Using Studio
 
-_An actual browser verification using the included Operating Systems notes. The search indicator shows whether the selected notes have semantic indexing available._
+Studio opens at the workspace root. The screenshot shows an example library. A new workspace starts with a General subject.
+
+| To | In Studio |
+| --- | --- |
+| Make room for notes | Click **Collapse sidebar** beside the logo. The compact sidebar keeps Home, Study chat, Bookmarks, subject and chat creation, settings, and the theme switch. Click **Expand sidebar** for the subject list and recent chats. |
+| Navigate on mobile | Use the menu button to open the full drawer. Tap outside it or press Escape to dismiss it. |
+| Add course material | Choose **Upload notes** and pick a subject, or use **New subject** without leaving the dialog. Files you already selected stay in the list. |
+| Find a note | Open a subject folder or press `/` in the library to focus search. Switch between list and grid views, or bookmark notes for quick access. |
+| Check an answer | Open a citation to read the source. Use the fixed arrows or enter a page number and press **Enter** or **Go**. Choose **Original** to download the file. |
+| Manage a note | Open the three-dot menu beside the note to retry a failed upload, reindex a ready note, or delete it. |
+
+The desktop sidebar preference, bookmarks, and theme are stored in the current browser. They do not sync between devices. The mobile drawer works independently of the desktop setting.
+
+The [design gallery](http://127.0.0.1:3000/designs) compares Studio, Folio, and Signal with sample data. These previews keep changes in memory. Use the [main workspace](http://127.0.0.1:3000/) for saved notes.
 
 ## Features
 
@@ -102,7 +115,7 @@ macOS / Linux:
 .venv/bin/python scripts/dev.py
 ```
 
-The launcher starts the frontend, API, and document worker. Use **Ctrl+C** to stop them.
+The launcher starts the frontend, API, and document worker. Keep all three running while you study. Running `npm run dev` alone starts only the frontend, so uploads will stay queued without a worker. Use **Ctrl+C** to stop the launcher.
 
 | Service                       | Local address                                                        |
 | ----------------------------- | -------------------------------------------------------------------- |
@@ -115,9 +128,9 @@ Use `127.0.0.1` consistently. `localhost` uses a different cookie host, so switc
 ### Try the complete workflow
 
 1. Open the study workspace and choose **Explore sample notes**.
-2. Wait until the notes show **Ready to study**.
+2. Wait for the processing indicators to disappear, then open a note to check the extracted text.
 3. Open **Study chat** and select a configured provider, or evidence mode.
-4. Ask: **“What are the four conditions for deadlock?”**
+4. Ask **“What are the four conditions for deadlock?”**
 5. Click the source number to read the supporting passage.
 6. Return to the conversation from the sidebar.
 
@@ -129,13 +142,13 @@ You can also create a subject and upload your own notes. Each upload is limited 
 
 The API validates an upload, hashes its original bytes, stores the file, and records a processing job. A separate worker extracts page text, creates **350-word chunks with 60-word overlap**, optionally generates embeddings, and commits the processed index. Chunks stay within a page to preserve accurate page citations.
 
-Jobs persist in SQLite. A claim token prevents stale attempts from publishing after a newer attempt or deletion; retries replace derived data rather than duplicating chunks. This is a bounded local worker, not a production distributed queue.
+Local jobs persist in SQLite. Cloud workspaces use PostgreSQL and PGMQ. A claim token prevents an older attempt from publishing after a retry or deletion.
 
 ### Retrieve, answer, and verify
 
-For a question, the API filters by workspace and subject before ranking passages. It retrieves up to six passages using BM25 and, when compatible vectors exist, embedding similarity. Rank fusion combines those result lists. The selected model receives the passages, the question, and limited recent conversation context, then returns a structured answer with source IDs. The server validates those IDs before saving the response.
+For a question, the API filters by workspace and subject before ranking passages. It retrieves up to six passages using local BM25 or PostgreSQL full-text search and, when compatible vectors exist, embedding similarity. Rank fusion combines those result lists. The selected model receives the passages, the question, and limited recent conversation context, then returns a structured answer with source IDs. The server validates those IDs before saving the response.
 
-Invalid source references or empty retrieval produce an insufficient-information response. A valid citation ID does **not** prove that every claim is supported; users should still inspect the passage.
+For questions asking for examples, search prioritizes bullet lists under matching headings. If the model returns invalid citations, the app can quote a matching list directly with its page number. Otherwise it reports insufficient evidence. Always check the cited passage against the answer.
 
 ### Enable semantic search
 
@@ -146,7 +159,7 @@ EMBEDDING_PROVIDER=gemini
 GEMINI_EMBEDDING_MODEL=gemini-embedding-001
 ```
 
-After enabling embeddings, restart both backend services and use the circular-arrow **Reindex** button on existing notes. Changing `.env` does not retroactively embed documents. The chat shows index coverage for the selected notes. A provider/model/dimension fingerprint prevents incompatible stored vectors from being compared.
+After enabling embeddings, restart both backend services and choose **Reindex** from each existing note’s three-dot menu. Changing `.env` does not retroactively embed documents. The chat shows index coverage for the selected notes. A provider/model/dimension fingerprint prevents incompatible stored vectors from being compared.
 
 Embeddings currently live in SQLite as JSON, with similarity computed in Python. This keeps the implementation easy to inspect, at the cost of scanning the authorized library. PostgreSQL/pgvector is a future milestone.
 

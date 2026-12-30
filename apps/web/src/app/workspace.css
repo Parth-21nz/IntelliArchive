@@ -937,3 +937,85 @@ body:has(.workspace .modal[open], .studio-live .st-open) {
     font-size: 14px;
   }
 }
+/* Studio keeps the full drawer on small screens, regardless of desktop preference. */
+.studio-live .st-brand {
+  margin: 0 0 26px 6px;
+  gap: 7px;
+  font-size: 21px;
+}
+.studio-live .st-brand > svg {
+  flex: none;
+}
+.studio-live .sidebar-toggle {
+  display: none;
+  margin-left: auto;
+}
+.studio-live nav button:nth-child(3) span:not(.saved-count) {
+  margin-left: 0;
+  font-size: inherit;
+}
+.studio-live nav h2 .collapsed-action {
+  display: none;
+}
+@media (min-width: 961px) {
+  .studio-live .sidebar-toggle {
+    display: inline-flex;
+  }
+  .studio-live[data-collapsed="true"] {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+  .studio-live[data-collapsed="true"] > aside {
+    padding: 22px 10px;
+    align-items: center;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .studio-live[data-collapsed="true"] :is(.st-brand, .studio-bottom) {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .studio-live[data-collapsed="true"] .st-brand {
+    margin: 0 0 14px;
+  }
+  .studio-live[data-collapsed="true"] nav {
+    flex: none;
+    align-items: center;
+  }
+  .studio-live[data-collapsed="true"] nav :is(button, h2) {
+    margin: 0;
+    padding: 0;
+    width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+  .studio-live[data-collapsed="true"] nav h2:first-of-type {
+    border-top: 1px solid var(--rule);
+    padding-top: 12px;
+    margin-top: 8px;
+  }
+  .studio-live[data-collapsed="true"]
+    > aside
+    :is(
+      .st-brand span,
+      nav span,
+      nav p,
+      nav h2 .expanded-action,
+      nav > button[data-subject],
+      nav > h2:last-of-type ~ button,
+      .studio-bottom span,
+      .studio-mode
+    ) {
+    display: none;
+  }
+  .studio-live[data-collapsed="true"] nav h2 .collapsed-action {
+    display: block;
+  }
+  .studio-live[data-collapsed="true"] .studio-bottom button {
+    width: 44px;
+  }
+}
+
+/* Leave room for Next.js' bottom-left development indicator. */
+.studio-live[data-dev] > aside {
+  padding-bottom: 64px;
+}

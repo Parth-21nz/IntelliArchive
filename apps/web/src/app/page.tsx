@@ -38,6 +38,10 @@ import {
   X,
   RotateCcw,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  FolderPlus,
+  SquarePen,
   ExternalLink,
 } from "lucide-react";
 import {
@@ -136,6 +140,16 @@ export default function Home() {
 
 function StudyWorkspace() {
   const [mobileNav, setMobileNav] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
+  function toggleSidebar() {
+    setCollapsed(!collapsed);
+    try {
+      localStorage.setItem("ia.sidebarCollapsed", String(!collapsed));
+    } catch {
+      // Keep the current layout even if browser storage is unavailable.
+    }
+  }
   const [data, setData] = useState<Workspace | null>(null);
   const [tab, setTab] = useState<"library" | "chat">("library");
   const [scope, setScope] = useState("");
@@ -149,6 +163,7 @@ function StudyWorkspace() {
   const menuClose = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     try {
+      setCollapsed(localStorage.getItem("ia.sidebarCollapsed") === "true");
       const ids = JSON.parse(localStorage.getItem("ia.bookmarks") || "[]");
       if (Array.isArray(ids))
         setSaved(ids.filter((id) => typeof id === "string"));
@@ -594,7 +609,11 @@ function StudyWorkspace() {
   );
   return (
     <div className="ia-studio workspace">
-      <div className="st-wrap studio-live">
+      <div
+        className="st-wrap studio-live"
+        data-collapsed={collapsed}
+        data-dev={process.env.NODE_ENV === "development" || undefined}
+      >
         {mobileNav && (
           <button
             className="st-scrim"
@@ -603,6 +622,7 @@ function StudyWorkspace() {
           />
         )}
         <aside
+          id="workspace-sidebar"
           className={mobileNav ? "st-open" : ""}
           onClick={(e) => {
             if ((e.target as Element).closest("button:not(.theme-toggle)"))
@@ -611,7 +631,21 @@ function StudyWorkspace() {
         >
           <div className="st-brand">
             <StudioMark />
-            IntelliArchive
+            <span>IntelliArchive</span>
+            <button
+              className="ia-icon sidebar-toggle"
+              aria-expanded={!collapsed}
+              aria-controls="workspace-sidebar"
+              aria-label={toggleLabel}
+              title={toggleLabel}
+              onClick={toggleSidebar}
+            >
+              {collapsed ? (
+                <PanelLeftOpen size={19} />
+              ) : (
+                <PanelLeftClose size={19} />
+              )}
+            </button>
             <button
               className="ia-icon st-mobile"
               aria-label="Close navigation"
@@ -622,14 +656,18 @@ function StudyWorkspace() {
           </div>
           <nav aria-label="Workspace">
             <button
+              title="Home"
+              aria-label="Home"
               aria-pressed={home}
               disabled={!!busy}
               onClick={() => library()}
             >
               <House />
-              Home
+              <span>Home</span>
             </button>
             <button
+              title="Study chat"
+              aria-label="Study chat"
               aria-pressed={tab === "chat"}
               onClick={() => {
                 setTab("chat");
@@ -637,20 +675,23 @@ function StudyWorkspace() {
               }}
             >
               <MessageSquareText />
-              Study chat
+              <span>Study chat</span>
             </button>
             <button
               aria-label="Bookmarks"
+              title="Bookmarks"
               aria-pressed={tab === "library" && savedOnly}
               disabled={!!busy}
               onClick={() => library("", true)}
             >
               <Bookmark />
-              Bookmarks
-              <span>{docs.filter((d) => saved.includes(d.id)).length}</span>
+              <span>Bookmarks</span>
+              <span className="saved-count">
+                {docs.filter((d) => saved.includes(d.id)).length}
+              </span>
             </button>
             <h2>
-              Subjects
+              <span>Subjects</span>
               <button
                 className="add-subject"
                 disabled={!data || !!busy}
@@ -662,7 +703,8 @@ function StudyWorkspace() {
                   setModal("subject");
                 }}
               >
-                <Plus />
+                <Plus className="expanded-action" />
+                <FolderPlus className="collapsed-action" />
               </button>
             </h2>
             {subjects.map((sub) => (
@@ -679,14 +721,16 @@ function StudyWorkspace() {
               </button>
             ))}
             <h2>
-              Recent chats
+              <span>Recent chats</span>
               <button
                 className="add-subject"
                 aria-label="New conversation"
+                title="New conversation"
                 disabled={!!busy}
                 onClick={newChat}
               >
-                <Plus />
+                <Plus className="expanded-action" />
+                <SquarePen className="collapsed-action" />
               </button>
             </h2>
             {data?.conversations.slice(0, 5).map((c) => (
@@ -703,8 +747,12 @@ function StudyWorkspace() {
             {!data?.conversations.length && <p>No conversations yet</p>}
           </nav>
           <div className="studio-bottom">
-            <button onClick={() => setModal("settings")}>
-              <Settings2 size={18} /> Models & API keys
+            <button
+              aria-label="Models & API keys"
+              title="Models & API keys"
+              onClick={() => setModal("settings")}
+            >
+              <Settings2 size={18} /> <span>Models & API keys</span>
             </button>
             <ThemeToggle />
           </div>
@@ -721,6 +769,7 @@ function StudyWorkspace() {
             <button
               className="st-mobile ia-icon"
               aria-label="Open navigation"
+              aria-controls="workspace-sidebar"
               aria-expanded={mobileNav}
               onClick={() => setMobileNav(true)}
             >
