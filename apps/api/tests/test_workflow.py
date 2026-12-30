@@ -245,7 +245,7 @@ def test_chat_uses_semantic_query_with_compatible_index(client, monkeypatch):
     def query_embeddings(texts, query=False):
         queries.append((texts, query))
         return [vector]
-    monkeypatch.setattr("app.main.embed", query_embeddings)
+    monkeypatch.setattr("app.search.embed", query_embeddings)
     answer = ask(client, "Describe resource stalemate").json()
     assert answer["message"]["sources"]
     assert queries == [(["Describe resource stalemate"], True)]
@@ -257,5 +257,36 @@ def test_chat_keeps_keyword_search_for_old_index(client, monkeypatch):
     monkeypatch.setenv("EMBEDDING_PROVIDER", "gemini")
     def unexpected_embedding(*args, **kwargs):
         raise AssertionError("An old keyword-only index must not trigger a semantic query.")
-    monkeypatch.setattr("app.main.embed", unexpected_embedding)
+    monkeypatch.setattr("app.search.embed", unexpected_embedding)
     assert ask(client).json()["message"]["sources"]
+
+def test_slide_examples_survive_missing_or_invalid_model_citations(client, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    question = "What are some examples of Generic nlp systems?"
+    upload(client, "GENERIC NLP SYSTEMS Lecture number 31", "title.txt")
+    upload(client, "Generic NLP System • ELIZA • SysTran • TAUM METEO • SHRDLU • LUNAR", "list.txt")
+    upload(client, "Generic NLP System • ELIZA • " + "A detailed explanation of this particular program. " * 6, "detail.txt")
+    assert process_one() and process_one() and process_one()
+    assert "ELIZA" in ask(client, question).json()["message"]["content"]
+
+    def unsupported(*args):
+        assert args[2][0]["name"] == "list.txt"
+        return {"answer": "Invented [S99]", "source_ids": ["S99"], "insufficient": False}
+
+    monkeypatch.setattr("app.main.generate", unsupported)
+    result = ask(client, question, provider="gemini").json()
+    assert not result["insufficient"]
+    message = result["message"]
+    assert "Invented" not in message["content"]
+    assert "SHRDLU" in message["content"] and "[S1]" in message["content"]
+    assert message["sources"][0]["name"] == "list.txt"
+
+
+def test_list_fallback_requires_matching_heading_and_preserves_valid_answers():
+    from app.main import grounded_answer
+    sources = [{"page": 32, "text": "Database engines • SQLite • PostgreSQL"}]
+    missing = {"answer": "", "source_ids": [], "insufficient": True}
+    assert grounded_answer(missing, "Examples of database failures?", sources)["insufficient"]
+    assert grounded_answer(missing, "What are databases?", sources)["insufficient"]
+    valid = {"answer": "SQLite [S1]", "source_ids": ["S1"], "insufficient": False}
+    assert grounded_answer(valid, "Examples of database engines?", sources) == valid

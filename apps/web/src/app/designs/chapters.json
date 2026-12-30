@@ -1,0 +1,74 @@
+[
+  {
+    "title": "Deadlock",
+    "subject": "Operating Systems",
+    "source": "Unit 3",
+    "body": "Deadlock is a state where processes wait indefinitely for resources held by one another. Four necessary conditions must hold simultaneously: mutual exclusion, hold and wait, no preemption, and circular wait. Deadlock prevention breaks at least one condition. Resource ordering breaks circular wait by requiring processes to acquire resources in a fixed order. Deadlock avoidance, such as the Banker's algorithm, grants a request only if the resulting allocation keeps the system in a safe state. A safe state has at least one sequence in which every process can finish. An unsafe state is not necessarily already deadlocked."
+  },
+  {
+    "title": "Transactions and ACID",
+    "subject": "Database Systems",
+    "source": "Unit 2",
+    "body": "A transaction is a logical unit of database work. Atomicity means all operations commit together or none do. Consistency means a transaction preserves defined database constraints. Isolation controls interference among concurrent transactions. Durability means committed changes survive failures. A dirty read observes another transaction's uncommitted writes. A non-repeatable read sees different values when reading the same row twice. A phantom read sees a changed set of matching rows after another transaction inserts or deletes rows. Serializable isolation provides behavior equivalent to a serial execution, with possible concurrency or retry costs."
+  },
+  {
+    "title": "TCP and UDP",
+    "subject": "Computer Networks",
+    "source": "Unit 4",
+    "body": "TCP provides a connection-oriented, reliable, ordered byte stream. It uses sequence numbers, acknowledgments, retransmission, flow control, and congestion control. The standard TCP three-way handshake exchanges SYN, SYN-ACK, and ACK to establish a connection. UDP sends independent datagrams without built-in delivery, ordering, or retransmission guarantees. UDP has lower protocol overhead and can suit real-time media or protocols that implement their own reliability. Choosing UDP does not automatically make an application faster; application requirements and network conditions matter."
+  },
+  {
+    "title": "CPU scheduling",
+    "subject": "Operating Systems",
+    "source": "Unit 3",
+    "body": "First Come First Served (FCFS) executes processes in arrival order. It is simple but can cause the convoy effect: short processes wait behind a long process. Shortest Job First (SJF) selects the shortest next CPU burst and minimizes average waiting time when burst lengths are known, but long processes can starve. Round Robin assigns each runnable process a fixed time quantum in cyclic order. A small quantum improves responsiveness but increases context-switch overhead. A large quantum approaches FCFS behavior."
+  },
+  {
+    "title": "Normalization",
+    "subject": "Database Systems",
+    "source": "Unit 2",
+    "body": "Normalization reduces redundancy and update anomalies by organizing relations according to functional dependencies. First normal form (1NF) requires atomic attribute values. Second normal form (2NF) requires 1NF and no partial dependency of a non-prime attribute on a candidate key. Third normal form (3NF) requires that for every non-trivial functional dependency X -> A, X is a superkey or A is a prime attribute. Boyce-Codd normal form (BCNF) requires every determinant in a non-trivial functional dependency to be a superkey. BCNF is stricter than 3NF; a BCNF decomposition can lose dependency preservation. Decomposition should be lossless so joining the decomposed relations reconstructs the original relation without spurious tuples."
+  },
+  {
+    "title": "DNS",
+    "subject": "Computer Networks",
+    "source": "Unit 4",
+    "body": "DNS resolves domain names to resource records. An A record maps a name to an IPv4 address; an AAAA record maps it to IPv6. A CNAME record aliases one name to another. Recursive resolvers query other servers on behalf of a client and cache answers according to their time to live (TTL). DNS commonly uses UDP, but also uses TCP for cases such as large responses and zone transfers."
+  },
+  {
+    "title": "Virtual memory",
+    "subject": "Operating Systems",
+    "source": "Unit 3",
+    "body": "Paging divides virtual memory into fixed-size pages and physical memory into frames. A page table maps virtual pages to physical frames. The translation lookaside buffer (TLB) caches recent page-table entries. A page fault occurs when a referenced page is absent from physical memory, requiring the operating system to load it from secondary storage. FIFO replaces the oldest resident page; LRU replaces the least recently used page. FIFO can exhibit Belady's anomaly, where increasing the number of frames increases page faults. Thrashing occurs when excessive page faults leave the system spending more time paging than executing useful work."
+  },
+  {
+    "title": "Indexes",
+    "subject": "Database Systems",
+    "source": "Unit 2",
+    "body": "A B+ tree index maintains sorted keys and supports equality and range queries. A hash index supports equality lookups but does not naturally support ordered range scans. Indexes accelerate reads at the cost of storage and extra work on inserts, updates, and deletes. A composite index's leading columns influence which queries it can efficiently serve. Query planners may choose a full table scan when many rows match a predicate."
+  },
+  {
+    "title": "HTTP and security",
+    "subject": "Computer Networks",
+    "source": "Unit 4",
+    "body": "HTTP is a request-response application protocol. A GET request retrieves a representation and should be safe and idempotent. POST commonly submits data and is not guaranteed to be idempotent. HTTPS uses TLS to provide encryption in transit, server authentication, and integrity. TLS does not by itself fix application authorization errors. A 401 status indicates missing or invalid authentication; 403 indicates that an authenticated request is not permitted in the relevant context. A 404 status indicates the resource was not found."
+  },
+  {
+    "title": "Processes and threads",
+    "subject": "Operating Systems",
+    "source": "Unit 3",
+    "body": "A process is a program in execution with its own address space. A thread is a lightweight unit of execution within a process. Threads in the same process share code, data, and open files, but each thread has its own stack and registers. A context switch saves one task's CPU state and restores another's. Switching between processes generally costs more than switching between threads because address-space mappings may change."
+  },
+  {
+    "title": "Relational foundations",
+    "subject": "Database Systems",
+    "source": "Unit 2",
+    "body": "A primary key uniquely identifies each row and cannot be null. A foreign key references a key in another table and enforces referential integrity. A candidate key is a minimal set of attributes that can uniquely identify a row. A composite key uses more than one attribute."
+  },
+  {
+    "title": "Layering",
+    "subject": "Computer Networks",
+    "source": "Unit 4",
+    "body": "The TCP/IP model groups networking into application, transport, internet, and link layers. HTTP and DNS operate at the application layer. TCP and UDP are transport protocols. IP provides addressing and packet routing at the internet layer. Ethernet and Wi-Fi provide link-layer connectivity."
+  }
+]

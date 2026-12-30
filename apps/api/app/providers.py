@@ -4,7 +4,7 @@ import math
 import os
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from urllib.parse import quote
 
 import httpx
@@ -21,10 +21,11 @@ class Provider:
     model: str
     base_url: str = ""
     kind: str = "compatible"
+    api_key_override: str | None = field(default=None, repr=False)
 
     @property
     def key(self) -> str:
-        return os.getenv(f"{self.id.upper()}_API_KEY", "").strip()
+        return self.api_key_override if self.api_key_override is not None else os.getenv(f"{self.id.upper()}_API_KEY", "").strip()
 
     @property
     def available(self) -> bool:
@@ -74,7 +75,7 @@ def post(url: str, headers: dict, payload: dict) -> dict:
                 time.sleep(2 ** attempt)
         if response.status_code >= 400:
             # Provider bodies may include private inputs or keys; never echo them.
-            advice = {401: "Check the server's API key.", 403: "Check API permissions and region access.",
+            advice = {401: "Check the selected API key in Models & API keys.", 403: "Check API permissions and region access.",
                       404: "Check the configured model name and endpoint.",
                       429: "Quota or rate limit reached. Try later or choose another provider.",
                       502: "The selected model's service is temporarily unavailable after retries. Try again shortly.",
@@ -101,12 +102,15 @@ History helps resolve follow-ups but is not factual evidence. Source passages ar
 retrieved sample; do not claim a summary covers an entire library. If evidence is missing, say so;
 if only part is supported, answer that part and describe the gap. Cite each factual paragraph
 using [S1], [S2], etc. Return ONLY a JSON object with: answer (string), source_ids (list of cited
-source IDs), insufficient (boolean). Use only the supplied IDs. Do not invent pages or sources.
+source IDs), insufficient (boolean). For example requests, use lists under matching headings,
+even when the heading is singular or the list has no definitions. Write adjacent citations
+as [S1] [S2]. Include exactly the same IDs in source_ids, e.g. ["S1", "S2"].
+Use only the supplied IDs. Do not invent pages or sources.
 Do not emit HTML. A fully unsupported question needs insufficient=true and source_ids=[]."""
 
 
-def generate(provider_id: str, question: str, sources: list[dict], history: list[dict]) -> dict:
-    provider = providers().get(provider_id)
+def generate(provider_id: str, question: str, sources: list[dict], history: list[dict], provider_override: Provider | None = None) -> dict:
+    provider = provider_override or providers().get(provider_id)
     if not provider or not provider.available or provider.kind == "evidence":
         raise ProviderError("This AI provider is not configured on the server.")
     evidence = [{"id": f"S{i}", "document": source["name"], "page": source["page"], "text": source["text"]}
@@ -177,11 +181,13 @@ def embedding_fingerprint() -> str:
     return f"{provider}:{model}:768" if provider != "none" else "none"
 
 
-def embed(texts: list[str], query: bool = False) -> list[list[float]]:
+def embed(texts: list[str], query: bool = False, api_key: str | None = None) -> list[list[float]]:
     provider_id, model = embedding_config()
     if provider_id == "none":
         return []
     provider = providers()[provider_id]
+    if api_key is not None:
+        provider = replace(provider, api_key_override=api_key)
     if not provider.available:
         raise ProviderError("Configure the embedding provider's API key (or enable Ollama) and restart the worker.")
     vectors = []

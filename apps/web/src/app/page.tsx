@@ -15,13 +15,16 @@ import {
   ArrowUp,
   BookOpen,
   Check,
-  CheckCheck,
+  MoreHorizontal,
+  Bookmark,
+  ArrowUpRight,
+  House,
+  LayoutGrid,
+  List,
+  MessageSquareText,
   ChevronDown,
   ChevronRight,
-  Clock3,
   FileText,
-  Folder,
-  GraduationCap,
   Layers3,
   LoaderCircle,
   MessageSquare,
@@ -34,20 +37,31 @@ import {
   Upload,
   X,
   RotateCcw,
-  PanelLeftClose,
   Menu,
   ExternalLink,
 } from "lucide-react";
 import {
   api,
+  downloadOriginal,
   initializeWorkspace,
   json,
+  providerChoices,
+  type KeySource,
   type Conversation,
   type Document,
   type Message,
   type Source,
   type Workspace,
 } from "@/lib/api";
+import { AuthGate } from "@/components/auth-gate";
+import { ThemeToggle } from "@/components/theme-provider";
+import { ProviderSettings } from "@/components/provider-settings";
+
+import { StudioMark } from "@/components/studio-mark";
+import { FolderArt } from "./designs/folder-art";
+import "./designs/base.css";
+import "./designs/studio.css";
+import "./workspace.css";
 
 function Modal({
   title,
@@ -109,18 +123,84 @@ const prompts = [
 const colors = ["sage", "peach", "lavender", "blue"];
 
 export default function Home() {
+  return (
+    <AuthGate>
+      <StudyWorkspace />
+    </AuthGate>
+  );
+}
+
+function StudyWorkspace() {
+  const [mobileNav, setMobileNav] = useState(false);
   const [data, setData] = useState<Workspace | null>(null);
   const [tab, setTab] = useState<"library" | "chat">("library");
   const [scope, setScope] = useState("");
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [saved, setSaved] = useState<string[]>([]);
+  const [grid, setGrid] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [actionId, setActionId] = useState("");
+  const actions = data?.documents.find((doc) => doc.id === actionId);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const menuClose = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    try {
+      const ids = JSON.parse(localStorage.getItem("ia.bookmarks") || "[]");
+      if (Array.isArray(ids))
+        setSaved(ids.filter((id) => typeof id === "string"));
+    } catch {}
+  }, []);
+  function bookmark(id: string) {
+    const next = saved.includes(id)
+      ? saved.filter((key) => key !== id)
+      : [...saved, id];
+    setSaved(next);
+    try {
+      localStorage.setItem("ia.bookmarks", JSON.stringify(next));
+    } catch {
+      setNotice("Bookmarks are only available in this tab.");
+    }
+  }
+  useEffect(() => {
+    if (mobileNav) menuClose.current?.focus();
+    function keyboard(e: KeyboardEvent) {
+      if (document.querySelector("dialog[open]")) return;
+      if (e.key === "Escape") {
+        setMobileNav(false);
+        setShowSources(false);
+      }
+      if (
+        e.key === "/" &&
+        !mobileNav &&
+        searchInput.current &&
+        !(
+          e.target instanceof HTMLInputElement ||
+          e.target instanceof HTMLTextAreaElement
+        )
+      ) {
+        e.preventDefault();
+        searchInput.current.focus();
+      }
+    }
+    const media = window.matchMedia("(max-width:960px)");
+    const close = () => setMobileNav(false);
+    media.addEventListener("change", close);
+    window.addEventListener("keydown", keyboard);
+    return () => {
+      media.removeEventListener("change", close);
+      window.removeEventListener("keydown", keyboard);
+    };
+  }, [mobileNav]);
   const [search, setSearch] = useState("");
   const [provider, setProvider] = useState("evidence");
+  const [keySource, setKeySource] = useState<KeySource>("auto");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [modal, setModal] = useState<"upload" | "subject" | "settings" | null>(
     null,
   );
-  const [mobileNav, setMobileNav] = useState(false);
+
   const [newSubject, setNewSubject] = useState("");
   const [uploadSubject, setUploadSubject] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -155,6 +235,13 @@ export default function Home() {
         if (mounted.current) {
           setData(workspace);
           setProvider(workspace.default_provider);
+          setKeySource(
+            workspace.default_key_source ||
+              (workspace.default_provider === "evidence" ||
+              workspace.default_provider === "ollama"
+                ? "auto"
+                : "demo"),
+          );
         }
       })
       .catch((err) => {
@@ -195,6 +282,14 @@ export default function Home() {
       setBusy("");
     }
   }
+  function library(id = "", bookmarks = false) {
+    setTab("library");
+    setSearch("");
+    setSavedOnly(bookmarks);
+    setMobileNav(false);
+    if (scope !== id) changeScope(id);
+    window.scrollTo(0, 0);
+  }
   function changeScope(id: string) {
     setScope(id);
     setConversationId(null);
@@ -213,7 +308,12 @@ export default function Home() {
     setMobileNav(false);
   }
   function openUpload() {
-    setUploadSubject(scope || data?.subjects[0]?.id || "");
+    setUploadSubject(
+      scope ||
+        subjects.find((item) => item.name === "General")?.id ||
+        subjects[0]?.id ||
+        "",
+    );
     setFiles([]);
     setModal("upload");
   }
@@ -226,10 +326,25 @@ export default function Home() {
       setConversationId(conv.id);
       setScope(result.subject_id || "");
       setMessages(result.messages);
+      setQuestion("");
       setTab("chat");
       setSources([]);
       setShowSources(false);
       setMobileNav(false);
+    });
+  }
+  function goToPage(page: number) {
+    if (
+      !viewer ||
+      !Number.isInteger(page) ||
+      page < 1 ||
+      page > viewer.pages.length
+    )
+      return;
+    setViewer({
+      ...viewer,
+      page,
+      excerpt: page === viewer.page ? viewer.excerpt : undefined,
     });
   }
   async function viewDocument(id: string, page = 1, excerpt?: string) {
@@ -263,11 +378,13 @@ export default function Home() {
           subject_id: scope || null,
           conversation_id: conversationId,
           provider,
+          key_source: keySource,
         }),
       );
       setConversationId(result.conversation_id);
       setMessages((current) => [...current, result.message]);
       setSources(result.message.sources);
+      if (!result.message.sources.length) setShowSources(false);
       await refresh();
     } catch (err) {
       setMessages((current) =>
@@ -279,6 +396,7 @@ export default function Home() {
           ? err.message
           : "The answer could not be completed.",
       );
+      await refresh().catch(() => undefined);
     } finally {
       setBusy("");
     }
@@ -308,8 +426,11 @@ export default function Home() {
   const ready = docs.filter((doc) => doc.status === "ready");
   const filtered = docs.filter(
     (doc) =>
+      (!savedOnly || saved.includes(doc.id)) &&
       (!scope || doc.subject_id === scope) &&
-      `${doc.name} ${doc.subject}`.toLowerCase().includes(search.toLowerCase()),
+      `${doc.name} ${doc.subject}`
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
   );
   const currentSubject = data?.subjects.find(
     (subject) => subject.id === scope,
@@ -327,186 +448,192 @@ export default function Home() {
   const canChat = scopedReady.length > 0;
   const activeProvider = data?.providers.find((item) => item.id === provider);
 
+  const subjects = data?.subjects || [];
+  const count = (id: string) => docs.filter((d) => d.subject_id === id).length;
+  const folders = subjects.filter(
+    (sub) =>
+      sub.name !== "General" || count(sub.id) > 0 || subjects.length === 1,
+  );
+  const home = tab === "library" && !savedOnly && !scope && !search;
+  function color(id: string) {
+    const sub = subjects.find((s) => s.id === id);
+    const known = [
+      "Operating Systems",
+      "Database Systems",
+      "Computer Networks",
+    ].indexOf(sub?.name || "");
+    return known >= 0
+      ? known
+      : Math.max(
+          0,
+          folders.findIndex((s) => s.id === id),
+        ) % 3;
+  }
   return (
-    <div className="app-shell">
-      {mobileNav && (
-        <button
-          className="nav-scrim"
-          aria-label="Close navigation"
-          onClick={() => setMobileNav(false)}
-        />
-      )}
-      <aside className={`sidebar ${mobileNav ? "open" : ""}`}>
-        <a className="brand" href="/" aria-label="IntelliArchive home">
-          <span className="brand-symbol">
-            <Layers3 size={23} strokeWidth={1.7} />
-          </span>
-          <span>
-            intelli<span className="brand-light">archive</span>
-            <span className="brand-dot">.</span>
-          </span>
-        </a>
-        <div className="workspace-label">
-          <span className="workspace-avatar">
-            <GraduationCap size={19} />
-          </span>
-          <div>
-            My study workspace<small>Make room for understanding</small>
-          </div>
+    <div className="ia-studio workspace">
+      <div className="st-wrap studio-live">
+        {mobileNav && (
           <button
-            className="mobile-only icon-button"
+            className="st-scrim"
+            aria-label="Dismiss navigation"
             onClick={() => setMobileNav(false)}
-            aria-label="Close navigation"
-          >
-            <PanelLeftClose size={18} />
-          </button>
-        </div>
-        <nav className="main-nav" aria-label="Main navigation">
-          <button
-            className={tab === "library" ? "active" : ""}
-            onClick={() => {
-              setTab("library");
-              setMobileNav(false);
-            }}
-          >
-            <BookOpen size={18} /> My library{" "}
-            <span className="count">{docs.length}</span>
-          </button>
-          <button
-            className={tab === "chat" ? "active" : ""}
-            onClick={() => {
-              setTab("chat");
-              setMobileNav(false);
-            }}
-          >
-            <Sparkles size={18} /> Study chat{" "}
-            <span className="mini-tag">AI</span>
-          </button>
-        </nav>
-        <div className="nav-section-heading">
-          SUBJECTS
-          <button
-            className="icon-button"
-            aria-label="Create subject"
-            onClick={() => {
-              setNewSubject("");
-              setModal("subject");
-            }}
-            disabled={!!busy || !data}
-          >
-            <Plus size={16} />
-          </button>
-        </div>
-        <nav className="subject-nav" aria-label="Subjects">
-          <button
-            className={!scope ? "selected" : ""}
-            onClick={() => changeScope("")}
-            disabled={!!busy}
-          >
-            <Layers3 size={16} />
-            All notes<span>{docs.length}</span>
-          </button>
-          {data?.subjects.map((subject, index) => (
+          />
+        )}
+        <aside
+          className={mobileNav ? "st-open" : ""}
+          onClick={() => setMobileNav(false)}
+        >
+          <div className="st-brand">
+            <StudioMark />
+            IntelliArchive
             <button
-              className={scope === subject.id ? "selected" : ""}
-              key={subject.id}
-              onClick={() => changeScope(subject.id)}
-              disabled={!!busy}
+              className="ia-icon st-mobile"
+              aria-label="Close navigation"
+              ref={menuClose}
             >
-              <span className={`subject-dot ${colors[index % 4]}`} />
-              <span className="truncate">{subject.name}</span>
-              <span>
-                {docs.filter((doc) => doc.subject_id === subject.id).length}
-              </span>
+              <X />
             </button>
-          ))}
-        </nav>
-        <div className="nav-section-heading recent-label">
-          RECENT CONVERSATIONS
-          <button
-            className="icon-button"
-            onClick={newChat}
-            aria-label="New conversation"
-            disabled={!!busy}
-          >
-            <Plus size={16} />
-          </button>
-        </div>
-        <div className="recent-chats">
-          {data?.conversations.slice(0, 5).map((conv) => (
+          </div>
+          <nav aria-label="Workspace">
             <button
-              key={conv.id}
-              className={conversationId === conv.id ? "selected" : ""}
-              onClick={() => loadConversation(conv)}
+              aria-pressed={home}
               disabled={!!busy}
+              onClick={() => library()}
             >
-              <MessageSquare size={15} />
-              <span className="truncate">{conv.title}</span>
+              <House />
+              Home
             </button>
-          ))}
-          {!data?.conversations.length && (
-            <p>
-              Your next good question
-              <br />
-              starts a conversation.
-            </p>
-          )}
-        </div>
-        <div className="sidebar-bottom">
-          <div className="privacy-note">
-            <ShieldCheck size={17} />
-            <p>
-              Your notes. Your space.
-              <small>Stored in this local workspace.</small>
-            </p>
-          </div>
-          <button
-            className="settings-button"
-            onClick={() => setModal("settings")}
-          >
-            <Settings2 size={17} /> Models & settings <ChevronRight size={15} />
-          </button>
-          <div className="profile">
-            <span>P</span>
-            <div>
-              Personal workspace<small>Local edition</small>
-            </div>
-            <span className="online-dot" />
-          </div>
-        </div>
-      </aside>
-
-      <div className="main-shell">
-        <header className="topbar">
-          <div className="breadcrumb">
             <button
-              className="mobile-only icon-button"
+              aria-pressed={tab === "chat"}
+              onClick={() => {
+                setTab("chat");
+                window.scrollTo(0, 0);
+              }}
+            >
+              <MessageSquareText />
+              Study chat
+            </button>
+            <button
+              aria-label="Bookmarks"
+              aria-pressed={tab === "library" && savedOnly}
+              disabled={!!busy}
+              onClick={() => library("", true)}
+            >
+              <Bookmark />
+              Bookmarks
+              <span>{docs.filter((d) => saved.includes(d.id)).length}</span>
+            </button>
+            <h2>
+              Subjects
+              <button
+                className="add-subject"
+                disabled={!data || !!busy}
+                aria-label="Create subject"
+                title="Create subject"
+                onClick={() => {
+                  setNewSubject("");
+                  setModal("subject");
+                }}
+              >
+                <Plus />
+              </button>
+            </h2>
+            {subjects.map((sub) => (
+              <button
+                key={sub.id}
+                data-subject={color(sub.id)}
+                title={sub.name}
+                aria-pressed={scope === sub.id}
+                disabled={!!busy}
+                onClick={() => library(sub.id)}
+              >
+                <i />
+                <span>{sub.name}</span>
+              </button>
+            ))}
+            <h2>
+              Recent chats
+              <button
+                className="add-subject"
+                aria-label="New conversation"
+                disabled={!!busy}
+                onClick={newChat}
+              >
+                <Plus />
+              </button>
+            </h2>
+            {data?.conversations.slice(0, 5).map((c) => (
+              <button
+                key={c.id}
+                aria-pressed={conversationId === c.id && tab === "chat"}
+                disabled={!!busy}
+                onClick={() => loadConversation(c)}
+              >
+                <MessageSquare />
+                <span>{c.title}</span>
+              </button>
+            ))}
+            {!data?.conversations.length && <p>No conversations yet</p>}
+          </nav>
+          <div className="studio-bottom">
+            <button onClick={() => setModal("settings")}>
+              <Settings2 size={18} /> Models & API keys
+            </button>
+            <ThemeToggle />
+          </div>
+          <small className="studio-mode">
+            {data
+              ? data.auth_mode === "supabase"
+                ? "Signed-in workspace"
+                : "Local workspace"
+              : "Connecting…"}
+          </small>
+        </aside>
+        <main inert={mobileNav}>
+          <header>
+            <button
+              className="st-mobile ia-icon"
               aria-label="Open navigation"
               onClick={() => setMobileNav(true)}
             >
-              <Menu size={20} />
+              <Menu />
             </button>
-            <span>Workspace</span>
-            <ChevronRight size={13} />
-            <strong>{tab === "library" ? "My library" : "Study chat"}</strong>
-          </div>
-          <div className="topbar-right">
-            <span className="local-badge">
-              <span />
-              {data ? "Local workspace" : "Connecting"}
-            </span>
+            {tab === "library" ? (
+              <div className="ia-search">
+                <Search size={18} />
+                <input
+                  ref={searchInput}
+                  aria-label="Search notes"
+                  placeholder="Search notes"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                {search ? (
+                  <button
+                    aria-label="Clear search"
+                    onClick={() => setSearch("")}
+                  >
+                    <X size={16} />
+                  </button>
+                ) : (
+                  <kbd>/</kbd>
+                )}
+              </div>
+            ) : (
+              <button className="st-back" onClick={() => library(scope)}>
+                <House size={18} /> Study desk
+              </button>
+            )}
             <button
-              className="icon-button"
-              aria-label="Open settings"
-              onClick={() => setModal("settings")}
+              className="ia-primary"
+              aria-label="Upload notes"
+              disabled={!data || !!busy}
+              onClick={openUpload}
             >
-              <Settings2 size={18} />
+              <Plus size={18} />
+              Upload<span> notes</span>
             </button>
-          </div>
-        </header>
-        <main
-          className={tab === "chat" ? "main-content chat-main" : "main-content"}
-        >
+          </header>
           {error && (
             <div className="alert error" role="alert">
               <span>{error}</span>
@@ -540,285 +667,181 @@ export default function Home() {
           )}
           {tab === "library" ? (
             <>
-              <div className="page-heading">
-                <div>
-                  <div className="eyebrow">
-                    A LITTLE MORE ORGANIZED. A LOT MORE CLEAR.
-                  </div>
-                  <h1>
-                    A home for your bright ideas<span>.</span>
-                  </h1>
-                  <p>Bring your notes together. Let understanding follow.</p>
-                </div>
-                <button
-                  className="button primary"
-                  onClick={openUpload}
-                  disabled={!data || !!busy}
-                >
-                  <Plus size={17} /> Upload notes
-                </button>
-              </div>
-              <section className="welcome-card">
-                <div className="welcome-copy">
-                  <div className="pill">
-                    <Sparkles size={13} /> YOUR NOTES, CONNECTED
-                  </div>
-                  <h2>
-                    Less searching.
-                    <br />
-                    More <em>“oh, I get it.”</em>
-                  </h2>
-                  <p>
-                    Ask a question, connect a concept, or untangle the tricky
-                    part. Every answer starts with your notes.
-                  </p>
-                  <button
-                    className="button dark"
-                    onClick={() => setTab("chat")}
-                  >
-                    Let’s study <ArrowRight size={16} />
-                  </button>
-                </div>
-                <div className="note-illustration" aria-hidden="true">
-                  <div className="orbit one" />
-                  <div className="orbit two" />
-                  <span className="floating-star s1">✦</span>
-                  <span className="floating-star s2">✧</span>
-                  <div className="paper back-paper">
-                    <div />
-                    <div />
-                    <div />
-                  </div>
-                  <div className="paper front-paper">
-                    <span className="paper-label">a little clarity</span>
-                    <div className="paper-title">
-                      Ideas worth
-                      <br />
-                      connecting.
-                    </div>
-                    <div className="paper-line" />
-                    <div className="paper-line short" />
-                    <span className="paper-highlight">
-                      one question at a time
-                    </span>
-                    <span className="paper-check">
-                      <Check size={22} />
-                    </span>
-                  </div>
-                  <span className="floating-label">
-                    <Sparkles size={14} /> From notes to know-how
-                  </span>
-                </div>
-              </section>
-              <section className="stats-row" aria-label="Workspace overview">
-                <div>
-                  <span className="stat-icon sage">
-                    <FileText size={19} />
-                  </span>
-                  <p>
-                    <strong>{docs.length.toString().padStart(2, "0")}</strong>
-                    <span>Notes in your library</span>
-                  </p>
-                </div>
-                <div>
-                  <span className="stat-icon peach">
-                    <Folder size={19} />
-                  </span>
-                  <p>
-                    <strong>
-                      {(
-                        data?.subjects.filter((subject) =>
-                          docs.some((doc) => doc.subject_id === subject.id),
-                        ).length || 0
-                      )
-                        .toString()
-                        .padStart(2, "0")}
-                    </strong>
-                    <span>Subjects, sorted</span>
-                  </p>
-                </div>
-                <div>
-                  <span className="stat-icon lavender">
-                    <MessageSquare size={19} />
-                  </span>
-                  <p>
-                    <strong>
-                      {(data?.conversations.length || 0)
-                        .toString()
-                        .padStart(2, "0")}
-                    </strong>
-                    <span>Conversations started</span>
-                  </p>
-                </div>
-                <div>
-                  <span className="stat-icon blue">
-                    <CheckCheck size={19} />
-                  </span>
-                  <p>
-                    <strong>{ready.length.toString().padStart(2, "0")}</strong>
-                    <span>Notes ready to explore</span>
-                  </p>
-                </div>
-              </section>
-              <section className="library-section">
-                <div className="section-heading">
-                  <div>
-                    <h2>
-                      {currentSubject || "Your library"}
-                      <span className="heading-count">{filtered.length}</span>
-                    </h2>
-                    <p>A little knowledge, all in one place.</p>
-                  </div>
-                  <label className="search-input">
-                    <Search size={17} />
-                    <input
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Find a note…"
-                      aria-label="Search notes"
-                    />
-                    <kbd>⌕</kbd>
-                  </label>
-                </div>
-                <div className="subject-filters">
-                  <button
-                    className={!scope ? "selected" : ""}
-                    onClick={() => changeScope("")}
-                    disabled={!!busy}
-                  >
-                    All notes
-                  </button>
-                  {data?.subjects
-                    .filter((subject) =>
-                      docs.some((doc) => doc.subject_id === subject.id),
-                    )
-                    .map((subject) => (
+              <h1>
+                {search
+                  ? "Search results"
+                  : savedOnly
+                    ? "Bookmarks"
+                    : currentSubject || "Study desk"}
+              </h1>
+              {home && folders.length > 0 && (
+                <>
+                  <div className="st-folders">
+                    {folders.slice(0, expanded ? undefined : 3).map((sub) => (
                       <button
-                        key={subject.id}
-                        className={scope === subject.id ? "selected" : ""}
-                        onClick={() => changeScope(subject.id)}
+                        key={sub.id}
+                        title={sub.name}
+                        data-subject={color(sub.id)}
+                        onClick={() => library(sub.id)}
                         disabled={!!busy}
                       >
-                        {subject.name}
+                        <span className="st-paper" />
+                        <span className="st-face">
+                          <FolderArt index={color(sub.id)} />
+                          <strong>{sub.name}</strong>
+                          <span>
+                            {count(sub.id)}{" "}
+                            {count(sub.id) === 1 ? "note" : "notes"}
+                            <ArrowUpRight size={19} />
+                          </span>
+                        </span>
                       </button>
                     ))}
+                  </div>
+                  {folders.length > 3 && (
+                    <button
+                      className="more-folders"
+                      onClick={() => setExpanded(!expanded)}
+                    >
+                      {expanded
+                        ? "Show fewer subjects"
+                        : "Show all " + folders.length + " subjects"}
+                      <ChevronDown size={16} />
+                    </button>
+                  )}
+                </>
+              )}
+              <section>
+                <div className="st-list-title">
+                  <h2>
+                    {home ? "All notes" : "Notes"}
+                    <span>{filtered.length}</span>
+                  </h2>
+                  {!home && (
+                    <button
+                      className="st-home"
+                      disabled={!!busy}
+                      onClick={() => library()}
+                    >
+                      Home
+                      <ChevronRight size={15} />
+                    </button>
+                  )}
+                  <div>
+                    <button
+                      aria-label="List view"
+                      aria-pressed={!grid}
+                      onClick={() => setGrid(false)}
+                    >
+                      <List size={18} />
+                    </button>
+                    <button
+                      aria-label="Grid view"
+                      aria-pressed={grid}
+                      onClick={() => setGrid(true)}
+                    >
+                      <LayoutGrid size={17} />
+                    </button>
+                  </div>
                 </div>
                 {!data ? (
                   <div className="empty-state">
                     <LoaderCircle className="spin" size={25} />
-                    <h3>Making a little room for your notes…</h3>
+                    <h3>Loading notes…</h3>
                     <p>Start the API if this takes longer than expected.</p>
                   </div>
                 ) : filtered.length ? (
-                  <div className="document-grid">
-                    {filtered.map((doc) => (
-                      <article className="document-card" key={doc.id}>
-                        <div className="document-card-top">
-                          <span
-                            className={`file-icon ${colors[data.subjects.findIndex((subject) => subject.id === doc.subject_id) % 4]}`}
-                          >
-                            <FileText size={24} strokeWidth={1.5} />
-                            <small>{doc.file_type.toUpperCase()}</small>
-                          </span>
-                          <span className={`status ${doc.status}`}>
-                            {doc.status === "ready" ? (
-                              <Check size={12} />
-                            ) : doc.status === "failed" ? (
-                              <X size={12} />
-                            ) : (
-                              <LoaderCircle size={12} className="spin" />
-                            )}
-                            {doc.status === "ready"
-                              ? "Ready to study"
-                              : doc.status === "queued"
-                                ? "Queued"
-                                : doc.status === "processing"
-                                  ? "Processing"
-                                  : "Needs attention"}
-                          </span>
-                        </div>
-                        <button
-                          className="document-title"
-                          onClick={() => viewDocument(doc.id)}
-                          disabled={doc.status !== "ready" || !!busy}
+                  <div className={grid ? "ia-notes ia-grid" : "ia-notes"}>
+                    {filtered.map((doc) => {
+                      const marked = saved.includes(doc.id);
+                      return (
+                        <article
+                          key={doc.id}
+                          className="ia-note"
+                          data-subject={color(doc.subject_id)}
                         >
-                          {doc.name
-                            .replace(/\.(pdf|txt|md)$/i, "")
-                            .replaceAll("-", " ")}
-                        </button>
-                        <div className="document-meta">
-                          {doc.pages
-                            ? `${doc.pages} ${doc.file_type === "pdf" ? (doc.pages === 1 ? "page" : "pages") : "text source"} · `
-                            : ""}
-                          {formatSize(doc.size)}
-                        </div>
-                        <span className="subject-tag">
-                          <span
-                            className={`subject-dot ${colors[data.subjects.findIndex((subject) => subject.id === doc.subject_id) % 4]}`}
-                          />
-                          {doc.subject}
-                        </span>
-                        {doc.error && (
-                          <p className="document-error">{doc.error}</p>
-                        )}
-                        <div className="document-card-footer">
-                          <span>
-                            <Clock3 size={12} />
-                            {new Date(doc.created_at * 1000).toLocaleDateString(
-                              undefined,
-                              { day: "numeric", month: "short" },
-                            )}
-                          </span>
-                          <div>
-                            {(doc.status === "failed" ||
-                              doc.status === "ready") && (
-                              <button
-                                className="icon-button"
-                                aria-label={`${doc.status === "ready" ? "Reindex" : "Retry"} ${doc.name}`}
-                                disabled={!!busy}
-                                onClick={() =>
-                                  perform("retry", async () => {
-                                    await api(`/documents/${doc.id}/retry`, {
-                                      method: "POST",
-                                    });
-                                    await refresh();
-                                  })
-                                }
-                              >
-                                <RotateCcw size={15} />
-                              </button>
-                            )}
+                          <button
+                            className="ia-note-link"
+                            aria-label={
+                              doc.status === "ready"
+                                ? "Read " + doc.name
+                                : doc.name + " · " + doc.status
+                            }
+                            disabled={!!busy}
+                            onClick={() =>
+                              doc.status === "ready"
+                                ? viewDocument(doc.id)
+                                : setActionId(doc.id)
+                            }
+                          >
+                            <span className="ia-mini">
+                              {doc.status === "processing" ||
+                              doc.status === "queued" ? (
+                                <LoaderCircle className="spin" size={18} />
+                              ) : (
+                                <FileText size={19} />
+                              )}
+                            </span>
+                            <span className="ia-name">
+                              {doc.name
+                                .replace(/\.(pdf|md|txt)$/i, "")
+                                .replaceAll("-", " ")}
+                              {doc.status !== "ready" && (
+                                <small className={doc.status}>
+                                  {doc.status === "failed"
+                                    ? "Needs attention · Retry"
+                                    : doc.status}
+                                </small>
+                              )}
+                            </span>
+                            <span className="ia-subject">{doc.subject}</span>
+                            <span className="ia-unit">
+                              {doc.file_type.toUpperCase()} ·{" "}
+                              {formatSize(doc.size)}
+                            </span>
+                          </button>
+                          <div className="note-tools">
                             <button
-                              className="icon-button"
-                              aria-label={`Delete ${doc.name}`}
-                              onClick={() => setDeleting(doc)}
-                              disabled={!!busy}
+                              className="ia-icon ia-save"
+                              aria-label={
+                                (marked
+                                  ? "Remove bookmark for "
+                                  : "Bookmark ") + doc.name
+                              }
+                              aria-pressed={marked}
+                              onClick={() => bookmark(doc.id)}
                             >
-                              <Trash2 size={15} />
+                              <Bookmark
+                                size={18}
+                                fill={marked ? "currentColor" : "none"}
+                              />
                             </button>
                             <button
-                              className="icon-button"
-                              aria-label={`Read ${doc.name}`}
-                              disabled={doc.status !== "ready" || !!busy}
-                              onClick={() => viewDocument(doc.id)}
+                              className="ia-icon"
+                              aria-label={"Manage " + doc.name}
+                              onClick={() => setActionId(doc.id)}
                             >
-                              <ArrowRight size={16} />
+                              <MoreHorizontal size={19} />
                             </button>
                           </div>
-                        </div>
-                      </article>
-                    ))}
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : search || savedOnly ? (
+                  <div className="empty-state">
+                    <BookOpen />
+                    <h3>{search ? "No matching notes" : "No bookmarks yet"}</h3>
+                    <p>
+                      {search
+                        ? "Try another name or subject."
+                        : "Select the bookmark icon beside a note to save it here."}
+                    </p>
                     <button
-                      className="upload-card"
-                      onClick={openUpload}
-                      disabled={!!busy}
+                      className="button secondary"
+                      onClick={() => library()}
                     >
-                      <span>
-                        <Plus size={23} />
-                      </span>
-                      <strong>A little more knowledge?</strong>
-                      <p>Add another note to your library</p>
-                      <small>PDF, TXT or Markdown · up to 10 MB</small>
+                      Show all notes
                     </button>
                   </div>
                 ) : (
@@ -826,69 +849,44 @@ export default function Home() {
                     <span className="empty-icon">
                       <BookOpen size={28} />
                     </span>
-                    <h3>
-                      {search
-                        ? "No notes found"
-                        : "Every great idea starts somewhere."}
-                    </h3>
-                    <p>
-                      {search
-                        ? "Try a different name or subject."
-                        : "Upload your first notes, or take a look around with our sample study materials."}
-                    </p>
-                    {!search && (
-                      <div className="empty-actions">
-                        <button className="button primary" onClick={openUpload}>
-                          <Upload size={16} /> Upload your notes
-                        </button>
-                        <button
-                          className="button secondary"
-                          disabled={!!busy}
-                          onClick={() =>
-                            perform("sample", async () => {
-                              await api("/sample", { method: "POST" });
-                              await refresh();
-                              setNotice(
-                                "Sample notes added. They’ll be ready as soon as the document worker processes them.",
-                              );
-                            })
-                          }
-                        >
-                          {busy === "sample" ? (
-                            <LoaderCircle className="spin" size={16} />
-                          ) : (
-                            <Sparkles size={16} />
-                          )}{" "}
-                          Explore sample notes
-                        </button>
-                      </div>
-                    )}
+                    <h3>No notes yet</h3>
+                    <p>Upload notes or explore the samples.</p>
+                    <div className="empty-actions">
+                      <button className="button primary" onClick={openUpload}>
+                        <Upload size={16} /> Upload your notes
+                      </button>
+                      <button
+                        className="button secondary"
+                        disabled={!!busy}
+                        onClick={() =>
+                          perform("sample", async () => {
+                            await api("/sample", { method: "POST" });
+                            library();
+                            await refresh();
+                            setNotice(
+                              "Sample notes added. They’ll be ready as soon as the document worker processes them.",
+                            );
+                          })
+                        }
+                      >
+                        {busy === "sample" ? (
+                          <LoaderCircle className="spin" size={16} />
+                        ) : (
+                          <Sparkles size={16} />
+                        )}{" "}
+                        Explore sample notes
+                      </button>
+                    </div>
                   </div>
                 )}
               </section>
-              <footer className="library-footer">
-                <ShieldCheck size={14} />
-                <span>
-                  Grounded in your notes. Linked to the source. Made for your
-                  next “aha.”
-                </span>
-                <span className="footer-mark">keep being curious ↗</span>
-              </footer>
             </>
           ) : (
             <div className={`chat-layout ${showSources ? "with-sources" : ""}`}>
               <section className="chat-workspace">
                 <div className="chat-heading">
                   <div>
-                    <span className="eyebrow">THINK OUT LOUD</span>
-                    <h1>
-                      Your study companion<span>.</span>
-                    </h1>
-                    <p>
-                      {currentSubject
-                        ? `Exploring ${currentSubject}`
-                        : "Connecting ideas across your library"}
-                    </p>
+                    <h1>Study chat</h1>
                   </div>
                   <button
                     className="button secondary compact"
@@ -930,11 +928,11 @@ export default function Home() {
                       <span className="chat-spark">
                         <Sparkles size={29} strokeWidth={1.4} />
                       </span>
-                      <h2>What’s on your mind?</h2>
+                      <h2>Ask your notes</h2>
                       <p>
                         {canChat
-                          ? "Big questions. Small confusions. Start anywhere.\nWe’ll find the answers in your notes, together."
-                          : "Add a few notes to start connecting the dots.\nYour sources will be one click away."}
+                          ? "Ask a question or choose a starting point below."
+                          : "Upload a note to ask questions and check the original passages."}
                       </p>
                       <div className="prompt-cards">
                         {(scope
@@ -1019,7 +1017,13 @@ export default function Home() {
                         )}
                         {message.role === "assistant" && (
                           <div className="message-meta">
-                            <ShieldCheck size={12} /> Linked to your notes
+                            {message.sources.length ? (
+                              <>
+                                <ShieldCheck size={12} /> Linked to your notes
+                              </>
+                            ) : (
+                              "No sources cited"
+                            )}
                             {message.latency_ms !== undefined && (
                               <span>
                                 {" "}
@@ -1039,7 +1043,7 @@ export default function Home() {
                       <div className="thinking">
                         <span />
                         <span />
-                        <span /> Finding the thread in your notes…
+                        <span /> Searching your notes…
                       </div>
                     </div>
                   )}
@@ -1075,20 +1079,24 @@ export default function Home() {
                         <Sparkles size={13} />
                         <select
                           aria-label="AI provider"
-                          value={provider}
-                          onChange={(event) => setProvider(event.target.value)}
+                          value={`${provider}|${keySource}`}
+                          onChange={(event) => {
+                            const [id, source] = event.target.value.split("|");
+                            setProvider(id);
+                            setKeySource(source as KeySource);
+                          }}
                           disabled={!!busy}
                         >
-                          {data?.providers.map((item) => (
-                            <option
-                              key={item.id}
-                              value={item.id}
-                              disabled={!item.available}
-                            >
-                              {item.name}
-                              {!item.available ? " · not configured" : ""}
-                            </option>
-                          ))}
+                          {data?.providers.flatMap((item) =>
+                            providerChoices(item).map((choice) => (
+                              <option
+                                key={`${item.id}|${choice.source}`}
+                                value={`${item.id}|${choice.source}`}
+                              >
+                                {choice.label}
+                              </option>
+                            )),
+                          )}
                         </select>
                         <ChevronDown size={13} />
                       </label>
@@ -1109,7 +1117,11 @@ export default function Home() {
                   <p className="composer-footnote">
                     {provider === "evidence"
                       ? "Evidence mode returns source passages. Choose a configured AI model for explanations."
-                      : `Relevant passages and recent chat context are sent to ${activeProvider?.name || provider}. Always check the sources.`}
+                      : provider === "ollama"
+                        ? "Using the app’s configured local Ollama endpoint."
+                        : keySource === "demo"
+                          ? `${activeProvider?.name || provider} demo · ${data?.demo_usage?.remaining ?? "—"} questions left today. Add your own key in Models & API keys.`
+                          : `Using your ${activeProvider?.name || provider} key. Relevant passages and recent chat context are sent to this provider.`}
                   </p>
                 </div>
               </section>
@@ -1117,8 +1129,8 @@ export default function Home() {
                 <aside className="sources-panel">
                   <div className="sources-heading">
                     <div>
-                      <h3>The story behind the answer</h3>
-                      <p>Follow the idea back to your notes.</p>
+                      <h3>Sources</h3>
+                      <p>Open a passage to read it in context.</p>
                     </div>
                     <button
                       className="icon-button"
@@ -1166,15 +1178,58 @@ export default function Home() {
         </main>
       </div>
 
+      {actions && (
+        <Modal
+          title={actions.name}
+          error={error}
+          onClose={() => setActionId("")}
+        >
+          <p className="modal-description">
+            {actions.subject} · {actions.file_type.toUpperCase()} ·{" "}
+            {formatSize(actions.size)} · {actions.pages} pages ·{" "}
+            {new Date(actions.created_at * 1000).toLocaleDateString()}
+          </p>
+          <p className="help-text">Status · {actions.status}</p>
+          {actions.error && <p className="dialog-error">{actions.error}</p>}
+          <div className="modal-actions">
+            {(actions.status === "failed" || actions.status === "ready") && (
+              <button
+                className="button secondary"
+                disabled={!!busy}
+                onClick={() =>
+                  perform("retry", async () => {
+                    await api("/documents/" + actions.id + "/retry", {
+                      method: "POST",
+                    });
+                    setActionId("");
+                    await refresh();
+                  })
+                }
+              >
+                <RotateCcw size={16} />
+                {actions.status === "failed" ? "Retry" : "Reindex"}
+              </button>
+            )}
+            <button
+              className="button danger"
+              disabled={!!busy}
+              onClick={() => {
+                setDeleting(actions);
+                setActionId("");
+              }}
+            >
+              <Trash2 size={16} />
+              Delete
+            </button>
+          </div>
+        </Modal>
+      )}
       {modal === "subject" && (
         <Modal
           error={error}
-          title="Make a little space"
+          title="Create subject"
           onClose={() => setModal(null)}
         >
-          <p className="modal-description">
-            Give your subject a home. You can add notes to it as you go.
-          </p>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -1184,7 +1239,7 @@ export default function Home() {
                   json({ name: newSubject }),
                 );
                 await refresh();
-                changeScope(subject.id);
+                library(subject.id);
                 setModal(null);
                 setNotice("Your new subject is ready.");
               });
@@ -1213,14 +1268,11 @@ export default function Home() {
       {modal === "upload" && (
         <Modal
           error={error}
-          title="Add to your understanding"
+          title="Upload notes"
           onClose={() => {
             if (busy !== "upload") setModal(null);
           }}
         >
-          <p className="modal-description">
-            Your notes are the starting point. We’ll keep the sources close.
-          </p>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -1243,6 +1295,7 @@ export default function Home() {
                     else added++;
                   }
                   setModal(null);
+                  library(uploadSubject);
                   setNotice(
                     [
                       added
@@ -1305,7 +1358,7 @@ export default function Home() {
               <small>
                 PDF, TXT or Markdown · up to 10 MB each
                 <br />
-                PDFs need selectable text. Handwriting comes later.
+                Selectable-text PDFs only.
                 <br />
                 Identical files in the same workspace and subject are reused.
               </small>
@@ -1365,64 +1418,22 @@ export default function Home() {
       {modal === "settings" && (
         <Modal
           error={error}
-          title="A model that works for you"
+          title="Models & API keys"
           onClose={() => setModal(null)}
           wide
         >
-          <p className="modal-description">
-            Switch between configured providers in Study chat. Your keys stay on
-            the server; they’re never stored in the browser.
-          </p>
-          <div className="settings-notice">
-            <ShieldCheck size={19} />
-            <p>
-              This is a local, browser-specific workspace. Keep the same browser
-              to retain access. Account sign-in and cloud storage are planned
-              for the next stage.
-            </p>
-          </div>
-          <div className="provider-grid">
-            {data?.providers.map((item) => (
-              <div
-                className={`provider-card ${item.id === provider ? "chosen" : ""}`}
-                key={item.id}
-              >
-                <div>
-                  <strong>{item.name}</strong>
-                  <span
-                    className={item.available ? "configured" : "unconfigured"}
-                  >
-                    {item.available ? "Available" : "Key needed"}
-                  </span>
-                </div>
-                <small>{item.model || "Set endpoint and model"}</small>
-                <button
-                  className="text-button"
-                  disabled={!item.available || !!busy}
-                  onClick={() => {
-                    setProvider(item.id);
-                    setNotice(`${item.name} selected for your next question.`);
-                  }}
-                >
-                  {item.id === provider ? (
-                    <>
-                      <Check size={13} /> Selected
-                    </>
-                  ) : (
-                    <>
-                      Use this model <ArrowRight size={13} />
-                    </>
-                  )}
-                </button>
-              </div>
-            ))}
-          </div>
-          <p className="help-text">
-            Configure providers in apps/api/.env and restart the API and worker.
-            Gemini uses GEMINI_API_KEY. Embeddings:{" "}
-            {data?.embedding_model || "none"}. A configured key does not verify
-            billing or model access.
-          </p>
+          <ProviderSettings
+            providers={data?.providers || []}
+            selected={provider}
+            source={keySource}
+            storageEnabled={!!data?.key_storage_enabled}
+            demoRemaining={data?.demo_usage?.remaining}
+            onChanged={refresh}
+            onSelect={(id, source) => {
+              setProvider(id);
+              setKeySource(source);
+            }}
+          />
         </Modal>
       )}
       {deleting && (
@@ -1449,6 +1460,7 @@ export default function Home() {
               onClick={() =>
                 perform("delete", async () => {
                   await api(`/documents/${deleting.id}`, { method: "DELETE" });
+                  if (saved.includes(deleting.id)) bookmark(deleting.id);
                   setDeleting(null);
                   setSources([]);
                   setShowSources(false);
@@ -1476,62 +1488,85 @@ export default function Home() {
           wide
         >
           <div className="viewer-toolbar">
-            <span>
-              {viewer.file_type === "pdf" ? "Original PDF page" : "Text source"}{" "}
-              {viewer.page} of {viewer.pages.length || 1}
-            </span>
+            <form
+              className="page-jump"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const field = event.currentTarget.elements.namedItem(
+                  "page",
+                ) as HTMLInputElement;
+                goToPage(field.valueAsNumber);
+              }}
+            >
+              <label>
+                Page{" "}
+                <input
+                  key={viewer.page}
+                  type="number"
+                  name="page"
+                  aria-label="Page number"
+                  min={1}
+                  max={viewer.pages.length || 1}
+                  required
+                  inputMode="numeric"
+                  defaultValue={viewer.page}
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+              </label>
+              <span aria-live="polite">of {viewer.pages.length || 1}</span>
+              <button type="submit">Go</button>
+            </form>
             <div>
               <button
                 className="icon-button"
                 aria-label="Previous page"
                 disabled={viewer.page <= 1}
-                onClick={() =>
-                  setViewer({
-                    ...viewer,
-                    page: viewer.page - 1,
-                    excerpt: undefined,
-                  })
-                }
+                onClick={() => goToPage(viewer.page - 1)}
               >
-                <ArrowLeft size={17} />
+                <ArrowLeft size={18} />
               </button>
               <button
                 className="icon-button"
                 aria-label="Next page"
                 disabled={viewer.page >= viewer.pages.length}
-                onClick={() =>
-                  setViewer({
-                    ...viewer,
-                    page: viewer.page + 1,
-                    excerpt: undefined,
-                  })
-                }
+                onClick={() => goToPage(viewer.page + 1)}
               >
-                <ArrowRight size={17} />
+                <ArrowRight size={18} />
               </button>
-              <a
+              <button
                 className="button secondary compact"
-                href={`/api/documents/${viewer.documentId}/file`}
-                target="_blank"
-                rel="noreferrer"
+                disabled={!!busy}
+                onClick={() =>
+                  perform("download", () =>
+                    downloadOriginal(viewer.documentId, viewer.name),
+                  )
+                }
               >
                 <ArrowDownToLine size={14} /> Original{" "}
                 <ExternalLink size={12} />
-              </a>
+              </button>
             </div>
           </div>
-          {viewer.excerpt && (
-            <div className="cited-passage">
-              <span>
-                <Layers3 size={14} /> CITED PASSAGE
-              </span>
-              <p>{viewer.excerpt}</p>
-            </div>
-          )}
-          <pre className="page-text">
-            {viewer.pages.find((page) => page.page === viewer.page)?.text ||
-              "No extractable text on this page."}
-          </pre>
+          <div
+            className="viewer-scroll"
+            key={viewer.page}
+            tabIndex={0}
+            role="region"
+            aria-label={"Page " + viewer.page + " of " + viewer.pages.length}
+          >
+            {viewer.excerpt && (
+              <div className="cited-passage">
+                <span>
+                  <Layers3 size={14} /> CITED PASSAGE
+                </span>
+                <p>{viewer.excerpt}</p>
+              </div>
+            )}
+            <pre className="page-text">
+              {viewer.pages.find((page) => page.page === viewer.page)?.text ||
+                "No extractable text on this page."}
+            </pre>
+          </div>
           <p className="help-text">
             Text extracted from your notes. Tables, equations, and layout may
             differ from the original.

@@ -1,0 +1,645 @@
+/* Preview tokens are scoped so switching the main app's theme cannot change a concept. */
+.ia-preview {
+  min-height: 100dvh;
+  color: var(--fg);
+  background: var(--bg);
+  font: 400 16px/1.5 var(--text);
+  color-scheme: light;
+  --rule: color-mix(in srgb, var(--fg) 15%, transparent);
+  --hover: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.ia-preview > .wrap {
+  min-height: 100dvh;
+  min-width: 0;
+}
+.ia-preview :is(button, a, input, select) {
+  color: inherit;
+  font: inherit;
+}
+.ia-preview button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0;
+  transition:
+    background 0.16s,
+    color 0.16s,
+    transform 0.18s,
+    border-color 0.18s;
+}
+.ia-preview button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.ia-preview button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.ia-preview :focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+.ia-preview svg {
+  flex: none;
+  stroke-width: 1.7;
+}
+.ia-preview :is(h1, h2, h3) {
+  font: 500 32px/1.14 var(--display);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.ia-preview :is(input, select) {
+  border: 0;
+  background: none;
+  min-width: 0;
+}
+.ia-preview input::placeholder {
+  color: var(--sub);
+  opacity: 1;
+}
+.ia-preview [data-enter] {
+  animation: ia-in 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes ia-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(6px);
+  }
+}
+.ia-skip {
+  position: fixed;
+  z-index: 12;
+  top: 8px;
+  left: 8px;
+  transform: translateY(-160%);
+  padding: 10px 16px;
+  background: var(--panel);
+}
+.ia-skip:focus {
+  transform: none;
+}
+.ia-preview .ia-primary,
+.ia-preview .ia-send {
+  padding: 0 19px;
+  min-height: 44px;
+  border-radius: var(--r);
+  font-size: 15px;
+  font-weight: 500;
+  background: var(--action);
+  color: var(--on);
+  white-space: nowrap;
+}
+.ia-preview .ia-primary:hover,
+.ia-preview .ia-send:hover {
+  background: color-mix(in srgb, var(--action) 90%, var(--fg));
+}
+.ia-preview .ia-icon {
+  height: 40px;
+  width: 40px;
+  border-radius: var(--r);
+  flex: none;
+  color: var(--sub);
+}
+.ia-preview .ia-icon:hover,
+.ia-preview .ia-picker:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+.ia-preview .ia-save[aria-pressed="true"] {
+  color: var(--action);
+}
+.ia-preview .ia-picker {
+  height: 44px;
+  padding: 0 12px;
+  font-weight: 500;
+  font-size: 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+}
+.ia-search,
+.ia-select {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  position: relative;
+  color: var(--sub);
+  font-size: 15px;
+  height: 44px;
+}
+.ia-search input {
+  height: 100%;
+  width: 100%;
+  padding: 0;
+  color: var(--fg);
+}
+.ia-search input:focus {
+  outline: 0;
+}
+.ia-search:focus-within,
+.ia-select:focus-within,
+.ia-composer:focus-within,
+.ia-drop:focus-within {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+.ia-search kbd {
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  padding: 0 7px;
+  line-height: 21px;
+}
+.ia-select {
+  cursor: pointer;
+  flex: none;
+  gap: 7px;
+  color: var(--fg);
+  max-width: 60%;
+}
+.ia-select span,
+.ia-topic span,
+.ia-note .ia-unit,
+.ia-citation span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ia-select select,
+.ia-drop input {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ia-notes {
+  min-width: 0;
+}
+.ia-note {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--rule);
+  transition: background 0.18s;
+}
+.ia-note:hover,
+.ia-preview .ia-past:hover {
+  background: var(--hover);
+}
+.ia-preview .ia-note-link {
+  flex: 1;
+  min-width: 0;
+  min-height: 72px;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) minmax(0, 0.65fr) 90px;
+  gap: 12px;
+  text-align: left;
+  padding: 12px 8px;
+  justify-items: start;
+}
+.ia-preview .ia-note-link:hover:not(:disabled) {
+  transform: none;
+}
+.ia-name {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.ia-mini {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 40px;
+  color: var(--action);
+  background: var(--hover);
+  border-radius: 8px;
+}
+.ia-unit,
+.ia-subject {
+  color: var(--sub);
+  font-size: 14px;
+  max-width: 100%;
+}
+.ia-preview .ia-empty,
+.ia-new {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 56px 0;
+  text-align: center;
+}
+.ia-preview .ia-empty button {
+  font-size: 15px;
+  min-height: 44px;
+  color: var(--action);
+}
+.ia-dialog {
+  position: fixed;
+  margin: auto;
+  padding: 0;
+  border-radius: calc(var(--r) + 10px);
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--rule);
+  width: min(520px, 94vw);
+  max-width: none;
+  max-height: 88dvh;
+  box-shadow: 0 24px 100px #08100f36;
+  overscroll-behavior: contain;
+}
+.ia-dialog::backdrop {
+  background: #121c1a66;
+  backdrop-filter: blur(4px);
+}
+body:has(.ia-dialog[open]) {
+  overflow: hidden;
+}
+.ia-dialog > div {
+  padding: 24px 28px 32px;
+}
+.ia-dialog .ia-dialog-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.ia-dialog-title h2 {
+  font-size: 26px;
+}
+.ia-dialog-read,
+.ia-dialog-browse {
+  width: min(740px, 94vw);
+}
+.ia-browse-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 10px;
+}
+.ia-browse-tools .ia-search {
+  flex: 1;
+}
+.ia-browse-tools .ia-select {
+  max-width: 45%;
+}
+.ia-browse-tools .ia-select span {
+  min-width: 0;
+}
+.ia-options {
+  display: grid;
+  gap: 10px;
+}
+.ia-options .ia-option {
+  padding: 16px;
+  border-radius: 10px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 14px;
+  text-align: left;
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  color: var(--fg);
+}
+.ia-option strong {
+  display: block;
+  font: 500 22px var(--display);
+  letter-spacing: -0.04em;
+}
+.ia-option small {
+  display: block;
+  font: 400 14px/1.4 var(--text);
+  color: var(--sub);
+  margin-top: 4px;
+}
+.ia-option .ia-swatch {
+  height: 46px;
+  width: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r);
+  background: var(--action);
+  color: var(--on);
+}
+.ia-options p,
+.ia-import p,
+.ia-import small {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--sub);
+}
+.ia-options p {
+  margin-top: 8px;
+}
+.ia-import {
+  display: grid;
+  gap: 20px;
+}
+.ia-import label {
+  position: relative;
+  display: grid;
+  gap: 8px;
+}
+.ia-import select,
+.ia-preview .ia-past {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  background: var(--panel);
+}
+.ia-import .ia-drop {
+  border: 1px dashed var(--sub);
+  padding: 28px 12px;
+  border-radius: var(--r);
+  justify-items: center;
+  background: var(--bg);
+}
+.ia-drop:hover {
+  color: var(--action);
+}
+.ia-preview .ia-past {
+  justify-content: space-between;
+  margin-top: 10px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.ia-reader-tools {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  color: var(--sub);
+  font-weight: 500;
+}
+.ia-reader-tools .ia-save {
+  margin-left: auto;
+}
+.ia-readable {
+  animation: ia-in 0.28s ease-out;
+  overflow-wrap: anywhere;
+}
+.ia-readable small {
+  display: block;
+  font-size: 14px;
+  color: var(--sub);
+  margin: 18px 0 10px;
+}
+.ia-reader .ia-readable h2 {
+  font-size: 36px;
+}
+.ia-readable p,
+.sg-paper p {
+  white-space: pre-wrap;
+  font-size: 17px;
+  line-height: 1.7;
+  margin: 14px 0 24px;
+}
+.ia-chat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: calc(100dvh - 128px);
+  max-width: 810px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 32px 8px 0;
+}
+.ia-chat-head,
+.ia-chat-head button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.ia-chat-head h1 {
+  margin-right: auto;
+}
+.ia-chat-head button {
+  font-size: 15px;
+  min-height: 44px;
+}
+.ia-stream {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 24px 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}
+.ia-turn {
+  overflow-wrap: anywhere;
+}
+.ia-turn + .ia-turn {
+  border-top: 1px solid var(--rule);
+  margin-top: 32px;
+  padding-top: 32px;
+}
+.ia-turn h2 {
+  font-size: clamp(26px, 2.4vw, 38px);
+  font-weight: 400;
+  line-height: 1.16;
+  text-wrap: pretty;
+}
+.ia-answer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 26px 0 12px;
+  color: var(--action);
+  font-weight: 500;
+}
+.ia-answer svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.7;
+}
+.ia-turn p,
+.ia-new p {
+  line-height: 1.6;
+  font-size: 17px;
+}
+.ia-turn ol {
+  list-style: none;
+  padding: 0;
+  margin: 22px 0;
+  counter-reset: items;
+  display: grid;
+  gap: 14px;
+}
+.ia-turn li {
+  counter-increment: items;
+  position: relative;
+  padding-left: 40px;
+}
+.ia-turn li:before {
+  content: "0" counter(items);
+  font:
+    13px ui-monospace,
+    Consolas,
+    monospace;
+  letter-spacing: -0.04em;
+  position: absolute;
+  left: 0;
+  top: 2px;
+  color: var(--action);
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  padding: 4px;
+}
+.ia-turn li p {
+  font-size: 16px;
+  color: var(--sub);
+}
+.ia-turn li strong {
+  font-weight: 500;
+  font-size: 17px;
+}
+.ia-preview .ia-citation,
+.ia-preview .ia-cite {
+  font-size: 14px;
+  background: var(--hover);
+  border: 1px solid var(--rule);
+  color: var(--action);
+  border-radius: var(--r);
+  height: 40px;
+  padding: 0 12px;
+  max-width: 100%;
+}
+.ia-preview .ia-cite {
+  font-size: 13px;
+  height: 20px;
+  padding: 0 5px;
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+.ia-composer {
+  padding: 14px 16px;
+  border-radius: calc(10px + var(--r));
+  border: 1px solid var(--rule);
+  background: var(--panel);
+  box-shadow: 0 8px 24px #141d2209;
+  margin-top: 12px;
+}
+.ia-composer input {
+  width: 100%;
+  height: 40px;
+  padding: 0 4px;
+  font-size: 17px;
+  outline: none !important;
+}
+.ia-composer > div,
+.ia-composer small {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.ia-composer > div {
+  margin-top: 10px;
+}
+.ia-composer small {
+  color: var(--sub);
+  gap: 6px;
+}
+.ia-composer .ia-topic,
+.ia-composer .ia-select {
+  font-size: 14px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  max-width: 60%;
+}
+.ia-composer .ia-send {
+  margin-left: auto;
+  min-width: 44px;
+  padding: 0;
+  border-radius: calc(5px + var(--r));
+}
+.ia-composer .ia-send:disabled {
+  opacity: 0.84;
+}
+.ia-new {
+  justify-content: center;
+  min-height: 100%;
+}
+.ia-new p {
+  color: var(--sub);
+  margin-bottom: 18px;
+}
+.ia-new button {
+  overflow-wrap: anywhere;
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: var(--r);
+  border: 1px solid var(--rule);
+  text-align: left;
+}
+.ia-new button:hover,
+.ia-preview .ia-citation:hover {
+  background: var(--hover);
+}
+@media (max-width: 700px) {
+  .ia-preview .ia-icon {
+    width: 44px;
+    height: 44px;
+  }
+  .ia-dialog > div {
+    padding: 16px 18px 22px;
+  }
+  .ia-preview .ia-note-link {
+    grid-template-columns: 40px 1fr;
+    gap: 0 12px;
+  }
+  .ia-note-link .ia-mini {
+    grid-row: span 2;
+  }
+  .ia-note-link .ia-unit,
+  .ia-composer small {
+    display: none;
+  }
+  .ia-notes .ia-subject {
+    font-size: 13px;
+  }
+  .ia-chat-head h1 {
+    font-size: 24px;
+  }
+  .ia-chat {
+    padding: 16px 0 0;
+  }
+  .ia-composer {
+    padding: 8px 10px;
+  }
+  .ia-preview .ia-citation,
+  .ia-composer .ia-topic,
+  .ia-composer .ia-select {
+    height: 44px;
+  }
+  .ia-search input {
+    font-size: 16px;
+  }
+  .ia-search kbd {
+    display: none;
+  }
+  .ia-turn li {
+    padding-left: 34px;
+  }
+  .ia-turn p {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ia-preview * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .ia-preview button:hover:not(:disabled),
+  .ia-preview button:active:not(:disabled),
+  .st-folders button:hover .st-paper,
+  .st-folders button:hover .st-art {
+    transform: none !important;
+  }
+}

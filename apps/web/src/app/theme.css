@@ -1,0 +1,458 @@
+:root {
+  color-scheme: light;
+}
+
+.sidebar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 34px;
+}
+
+.sidebar-bottom {
+  padding-bottom: 20px;
+}
+
+.provider-card .key-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.provider-card .key-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+.provider-card .key-form input {
+  width: 100%;
+  min-width: 0;
+}
+.provider-card .provider-choice {
+  margin-top: 12px;
+}
+.provider-card .key-actions .text-button {
+  margin: 0;
+}
+.provider-card > small {
+  overflow-wrap: anywhere;
+}
+.key-notice,
+.key-removal p {
+  color: var(--green-dark);
+  font-size: 11px;
+  line-height: 1.7;
+  margin-top: 12px;
+}
+
+.auth-theme-toggle {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+}
+
+.theme-toggle {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+
+.theme-icon-sun,
+[data-theme="dark"] .theme-icon-moon {
+  display: none;
+}
+
+[data-theme="dark"] .theme-icon-sun {
+  display: block;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e1eae3;
+  --muted: #a2b3a6;
+  --green: #92c9a7;
+  --green-dark: #b1dbbe;
+  --line: #344339;
+  --paper: #111a16;
+  --sage: #293e2f;
+  --peach: #423329;
+  --lavender: #373044;
+  --blue: #293b47;
+  --surface: #1b2720;
+  --surface-soft: #202f26;
+  --sidebar: #16211b;
+  --hover: #2c3e32;
+  --selected: #2a4434;
+  --text-secondary: #c2d0c5;
+  --accent-text: #b1d5b7;
+  --on-accent: #14291d;
+  --success-bg: #213a2b;
+  --success-text: #b0d8b6;
+  --warning-bg: #3c3423;
+  --warning-text: #e2ca95;
+  --danger-bg: #3f2a28;
+  --danger-text: #f0b4a8;
+}
+
+[data-theme="dark"] .sidebar {
+  background: var(--sidebar);
+}
+
+[data-theme="dark"]
+  :is(
+    .topbar,
+    .document-card,
+    .search-input,
+    .composer,
+    .source-card,
+    .prompt-cards button,
+    .provider-card,
+    .field-label input,
+    .field-label select,
+    .page-text,
+    .button.secondary,
+    .auth-card,
+    .modal
+  ) {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+[data-theme="dark"]
+  :is(
+    .document-title,
+    .message-content,
+    .source-card strong,
+    .provider-card strong,
+    .page-text
+  ) {
+  color: var(--ink);
+}
+
+[data-theme="dark"]
+  :is(
+    .main-nav > button,
+    .subject-nav button,
+    .recent-chats button,
+    .privacy-note,
+    .settings-button,
+    .profile,
+    .breadcrumb strong,
+    .field-label,
+    .viewer-toolbar,
+    .upload-file,
+    .message-author,
+    .sources-heading,
+    .icon-button
+  ) {
+  color: var(--text-secondary);
+}
+
+[data-theme="dark"]
+  :is(
+    .nav-section-heading,
+    .breadcrumb,
+    .local-badge,
+    .mini-tag,
+    .subject-nav button > span:last-child:not(.truncate),
+    .recent-chats > p,
+    .profile small,
+    .privacy-note small,
+    .eyebrow,
+    .page-heading > div > p,
+    .chat-heading > div > p,
+    .stats-row p > span,
+    .document-meta,
+    .subject-tag,
+    .document-card-footer > span,
+    .document-card-footer .icon-button,
+    .upload-card small,
+    .chat-scope small,
+    .chat-scope .text-button,
+    .composer-footnote,
+    .message-author > span,
+    .message-meta,
+    .sources-heading p,
+    .source-card > p,
+    .source-card > small,
+    .modal-description,
+    .help-text,
+    .settings-notice p,
+    .provider-card > small,
+    .dropzone > p,
+    .dropzone > small,
+    .upload-file small,
+    .auth-card > p,
+    .chat-empty > p,
+    .thinking
+  ) {
+  color: var(--muted);
+}
+
+[data-theme="dark"]
+  :is(
+    .upload-card,
+    .empty-state,
+    .chat-scope,
+    .provider-select,
+    .settings-notice,
+    .cited-passage,
+    .subject-tag,
+    .source-toggle
+  ) {
+  background: var(--surface-soft);
+  border-color: var(--line);
+}
+
+[data-theme="dark"]
+  :is(
+    .count,
+    .heading-count,
+    .profile > span:first-child,
+    .search-input kbd,
+    .source-number
+  ) {
+  background: var(--selected);
+  color: var(--text-secondary);
+  border-color: var(--line);
+}
+
+[data-theme="dark"]
+  :is(
+    .main-nav > button.active,
+    .subject-nav button.selected,
+    .recent-chats button.selected,
+    .subject-filters > button.selected,
+    .provider-card.chosen,
+    .message.user .message-body
+  ) {
+  background: var(--selected);
+  border-color: #4f7058;
+  color: var(--accent-text);
+}
+
+[data-theme="dark"]
+  :is(
+    .main-nav > button:hover,
+    .subject-nav button:hover,
+    .recent-chats button:hover,
+    .subject-filters > button:hover,
+    .icon-button:hover,
+    .button.secondary:hover,
+    .upload-card:hover,
+    .prompt-cards button:hover
+  ) {
+  background: var(--hover);
+  color: var(--ink);
+  border-color: #526d59;
+}
+
+[data-theme="dark"]
+  :is(
+    .subject-filters > button,
+    .upload-card strong,
+    .prompt-cards button,
+    .prompt-cards button > svg,
+    .provider-select,
+    .provider-select select,
+    .source-card > div,
+    .source-toggle,
+    .cited-passage > span,
+    .cited-passage p,
+    .brand-dot
+  ) {
+  color: var(--accent-text);
+}
+
+[data-theme="dark"]
+  :is(
+    .profile,
+    .upload-file,
+    .mini-tag,
+    .document-card-footer,
+    .chat-heading,
+    .sources-panel,
+    .sources-heading,
+    .source-card,
+    .message-meta,
+    .topbar
+  ) {
+  border-color: var(--line);
+}
+
+[data-theme="dark"] .button.primary,
+[data-theme="dark"] .send-button {
+  color: var(--on-accent);
+  background: var(--green);
+}
+
+[data-theme="dark"] .button.primary:hover,
+[data-theme="dark"] .send-button:hover:not(:disabled) {
+  background: var(--green-dark);
+}
+
+[data-theme="dark"] .send-button:disabled {
+  background: var(--hover);
+  color: var(--muted);
+}
+
+[data-theme="dark"] .button.danger {
+  background: #ad534b;
+  color: #fff;
+}
+
+[data-theme="dark"]
+  :is(.status.ready, .configured, .alert.success, .auth-notice) {
+  background: var(--success-bg);
+  color: var(--success-text);
+  border-color: #42634b;
+}
+
+[data-theme="dark"] :is(.status.queued, .status.processing) {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+[data-theme="dark"] :is(.status.failed, .alert.error, .dialog-error) {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border-color: #765048;
+}
+
+[data-theme="dark"] :is(.document-error, .account-strip > span[role="alert"]) {
+  color: var(--danger-text);
+}
+
+[data-theme="dark"] .unconfigured {
+  background: var(--surface-soft);
+  color: var(--muted);
+}
+
+[data-theme="dark"] .sage {
+  color: #b2d2a6;
+}
+[data-theme="dark"] .peach {
+  color: #e1bb9c;
+}
+[data-theme="dark"] .lavender {
+  color: #c9b6e7;
+}
+[data-theme="dark"] .blue {
+  color: #a8cce3;
+}
+[data-theme="dark"] .subject-dot.sage {
+  background: #a0c194;
+}
+[data-theme="dark"] .subject-dot.peach {
+  background: #d5ab89;
+}
+[data-theme="dark"] .subject-dot.lavender {
+  background: #b9a4da;
+}
+[data-theme="dark"] .subject-dot.blue {
+  background: #8cb9d5;
+}
+
+[data-theme="dark"]
+  :is(
+    .empty-icon,
+    .chat-spark,
+    .assistant-avatar,
+    .upload-icon,
+    .upload-card > span
+  ) {
+  background: var(--selected);
+  border-color: var(--line);
+  color: var(--accent-text);
+}
+
+[data-theme="dark"] .empty-state > p {
+  color: var(--muted);
+}
+
+[data-theme="dark"] .dropzone {
+  background: var(--surface-soft);
+  border-color: #506b56;
+}
+
+[data-theme="dark"] .dropzone.dragging {
+  background: var(--selected);
+  border-color: var(--green);
+}
+
+[data-theme="dark"] .dropzone strong {
+  color: var(--text-secondary);
+}
+
+[data-theme="dark"]
+  :is(
+    .search-input input::placeholder,
+    .composer textarea::placeholder,
+    .field-label input::placeholder
+  ) {
+  color: var(--muted);
+}
+
+[data-theme="dark"] :is(.field-label input, .field-label select) {
+  outline-color: var(--green);
+}
+
+[data-theme="dark"] .composer:focus-within {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px #92c9a71a;
+}
+
+[data-theme="dark"] .inline-citation {
+  background: var(--selected);
+  color: var(--accent-text);
+  border-color: #536d50;
+}
+
+[data-theme="dark"] .inline-citation:hover {
+  background: var(--hover);
+}
+
+[data-theme="dark"] .sources-panel {
+  background: var(--paper);
+  box-shadow: -10px 0 30px #0003;
+}
+
+[data-theme="dark"] .source-card:hover {
+  border-color: var(--green);
+}
+
+[data-theme="dark"] .modal::backdrop,
+[data-theme="dark"] .nav-scrim {
+  background: #0009;
+}
+
+[data-theme="dark"] .auth-page {
+  background: radial-gradient(ellipse at top, #24392b, var(--paper) 70%);
+}
+
+[data-theme="dark"] .auth-card {
+  box-shadow: 0 16px 60px #0003;
+}
+
+[data-theme="dark"] .account-strip {
+  background: var(--sidebar);
+  border-color: var(--line);
+  color: var(--text-secondary);
+}
+
+@media (max-width: 700px) {
+  .sidebar-heading {
+    margin-bottom: 24px;
+  }
+  .topbar-right {
+    gap: 8px;
+  }
+  .topbar .local-badge,
+  .breadcrumb > span,
+  .breadcrumb > svg {
+    display: none;
+  }
+}

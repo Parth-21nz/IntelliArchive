@@ -10,6 +10,30 @@ def tokenize(text: str) -> list[str]:
     return [word for word in re.findall(r"\w+", text.lower()) if word not in STOP_WORDS and len(word) > 1]
 
 
+def example_topic(query: str) -> list[str]:
+    """Remove question framing only for explicit requests for examples."""
+    match = re.search(r"\bexamples?\s+of\s+(.+)", query, re.I)
+    if not match:
+        return []
+    topic = re.split(r"\s+from\s+(?:this|the|my)\s+(?:pdf|notes|document)\b", match[1], flags=re.I)[0]
+    return tokenize(topic)
+
+
+def matching_list(query: str, text: str) -> bool:
+    """Prefer a list headed by the requested topic over a title-only slide."""
+    topic = example_topic(query)
+    if not topic or "•" not in text:
+        return False
+    title, *items = text.split("•")
+    # A definition slide can repeat the same title but contain long paragraphs.
+    if len(items) < 2 or sum(0 < len(item.split()) <= 12 for item in items) <= len(items) / 2:
+        return False
+    heading = tokenize(title)
+    if not heading or heading[:-1] != topic[:-1]:
+        return False
+    return heading[-1] in {topic[-1], topic[-1] + "s"} or heading[-1] + "s" == topic[-1]
+
+
 def bm25(query: str, texts: list[str]) -> list[float]:
     tokens = [tokenize(text) for text in texts]
     if not tokens:
