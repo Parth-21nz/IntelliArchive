@@ -58,6 +58,7 @@ coverage.xml
 /uploads/
 /apps/api/uploads/
 *.db
+*.iabackup
 *.db-journal
 *.db-shm
 *.db-wal

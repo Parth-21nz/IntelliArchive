@@ -36,6 +36,7 @@ def main():
 
     settings.database_url = settings.worker_database_url = url
     settings.auth_mode = "supabase"
+    auth.confirm_identity = lambda *_: None
     settings.supabase_url = "https://project.example"
     settings.supabase_publishable_key = "sb_publishable_test"
     settings.storage_backend = "local"  # Storage HTTP contracts have their own mocked tests.

@@ -459,6 +459,27 @@
 .account-strip button {
   color: var(--action);
 }
+.account-removal {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.account-removal form { display: grid; gap: 18px; }
+.account-removal .field-label { color: var(--sub); font-size: 14px; }
+.account-removal .field-label input {
+  border-color: var(--rule);
+  background: var(--soft);
+  color: var(--ink);
+  font: inherit;
+  min-width: 0;
+}
+.account-removal .modal-actions { flex-wrap: wrap; }
+.account-removal [role="alert"] { color: var(--ink); }
+.account-removal .button.danger { background: #b52235; color: white; }
+.account-strip > button { flex-shrink: 0; }
+.account-strip > span:first-child { min-width: 0; overflow: hidden; white-space: nowrap; }
 
 .auth-page {
   background: var(--soft);

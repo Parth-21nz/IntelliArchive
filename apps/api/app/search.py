@@ -2,6 +2,7 @@
 import json
 
 from .config import settings
+from .performance import stage
 from .db import connect
 from .providers import embed, embedding_fingerprint
 from .retrieval import example_topic, matching_list, rank
@@ -34,7 +35,9 @@ def retrieve(owner_id, subject_id, query, *, overview=False):
     if compatible:
         embedding_provider = fingerprint.split(":", 1)[0]
         personal = credentials.load(owner_id, embedding_provider) if embedding_provider in {"gemini", "openai"} else None
+        stage("Query embedding")
         query_vector = (embed([query], query=True, api_key=personal["key"]) if personal else embed([query], query=True))[0]
+        stage("Search notes")
     else:
         query_vector = None
     if not settings.postgres:

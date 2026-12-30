@@ -21,6 +21,35 @@ def ask(client, question="What conditions are required for deadlock?", **extra):
     return client.post("/api/chat", json={"question": question, "provider": "evidence", **extra})
 
 
+def test_workspace_performance(client):
+    assert upload(client).status_code == 202
+    assert client.get("/api/performance").json()["queued"] == 1
+    assert process_one()
+    assert ask(client).status_code == 200
+    assert ask(client, "   ").status_code == 422
+    response = client.get("/api/performance")
+    assert "deadlock" not in response.text.lower()
+    assert "notes.txt" not in response.text
+    report = response.json()
+    assert report["providers"][0]["provider"] == "evidence"
+    assert report["providers"][0]["replies"] == 1
+    assert report["queued"] == report["processing"] == 0
+    failed, chat, indexing, upload_run, workspace = report["samples"][:5]
+    assert failed["failed"] and not chat["failed"]
+    assert chat["provider"] == "evidence"
+    assert "AI generation" not in chat["parts"]
+    assert {"Search notes", "Save conversation"} <= chat["parts"].keys()
+    assert {"Queue wait", "Extract text", "Save index"} <= indexing["parts"].keys()
+    assert "File storage" in upload_run["parts"]
+    assert workspace["operation"] == "Workspace"
+    with TestClient(app) as other:
+        assert other.get("/api/performance").status_code == 401
+        other.get("/api/workspace")
+        separate = other.get("/api/performance").json()
+        assert separate["providers"] == []
+        assert [s["operation"] for s in separate["samples"]] == ["Workspace"]
+
+
 def test_full_upload_chat_citation_history_delete(client):
     response = upload(client)
     assert response.status_code == 202

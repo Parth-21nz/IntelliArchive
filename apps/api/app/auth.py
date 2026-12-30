@@ -5,6 +5,7 @@ import uuid
 from functools import lru_cache
 
 import jwt
+import httpx
 from fastapi import HTTPException, Request
 
 from .config import settings
@@ -18,7 +19,7 @@ def jwks_client(project_url):
     return jwt.PyJWKClient(f"{project_url}/auth/v1/.well-known/jwks.json", cache_jwk_set=True, lifespan=600, timeout=10)
 
 
-def verify_token(token):
+def verify_token(token, *, fresh_password=False):
     try:
         key = jwks_client(settings.supabase_url).get_signing_key_from_jwt(token)
         claims = jwt.decode(token, key.key, algorithms=["ES256", "RS256"],
@@ -26,6 +27,11 @@ def verify_token(token):
                             options={"require": ["sub", "exp", "iat", "aud", "iss"]})
         if claims.get("role") != "authenticated" or claims.get("is_anonymous") is True:
             raise ValueError("A signed-in account is required.")
+        if fresh_password and not any(
+            entry.get("method") == "password" and 0 <= time.time() - entry["timestamp"] <= 300
+            for entry in claims.get("amr", []) if isinstance(entry, dict) and isinstance(entry.get("timestamp"), (float, int))
+        ):
+            raise HTTPException(403, "Confirm your current password again.")
         return uuid.UUID(claims["sub"]).hex
     except jwt.PyJWKClientConnectionError:
         raise HTTPException(503, "The sign-in verification service is unavailable. Try again shortly.") from None
@@ -47,10 +53,25 @@ def owner(request: Request) -> str:
     return workspace["id"]
 
 
-def ensure_account(owner_id):
+def confirm_identity(owner_id, authorization):
+    # Deleted users may still have a signed, unexpired JWT. Never recreate their workspace.
+    try:
+        response = httpx.get(f"{settings.supabase_url}/auth/v1/user", timeout=12,
+                             headers={"apikey": settings.supabase_publishable_key, "Authorization": authorization})
+        if response.status_code in (401, 403, 404):
+            raise HTTPException(401, "Please sign in again.")
+        response.raise_for_status()
+        if uuid.UUID(response.json()["id"]).hex != owner_id:
+            raise HTTPException(401, "Please sign in again.")
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        raise HTTPException(503, "Could not confirm your account. Try again.") from None
+
+
+def ensure_account(owner_id, authorization):
     with connect(owner_id) as db:
         # The verified UUID supplies the stable workspace identity across devices.
         inserted = db.execute("INSERT INTO workspaces (id,token_hash,created_at) VALUES (?,?,?) ON CONFLICT(id) DO NOTHING",
                               (owner_id, f"account:{owner_id}", time.time()))
         if inserted.rowcount:
+            confirm_identity(owner_id, authorization)
             db.execute("INSERT INTO subjects VALUES (?,?,?)", (uuid.uuid4().hex, owner_id, "General"))

@@ -10,11 +10,14 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from .config import settings
+from .accounts import router as account_router
 from .db import IntegrityError, connect, initialize
-from .auth import COOKIE, ensure_account, owner
+from .auth import COOKIE, ensure_account, owner as authenticate
+from .performance import Timing, current, samples, stage
 from . import storage, credentials
 from .search import retrieve
 from .providers import ProviderError, embedding_fingerprint, generate
@@ -30,6 +33,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="IntelliArchive", version="0.1.0", lifespan=lifespan)
+app.include_router(account_router)
 
 
 @app.middleware("http")
@@ -41,7 +45,18 @@ async def request_guard(request: Request, call_next):
         length = request.headers.get("content-length")
         if length and (not length.isdigit() or int(length) > settings.upload_limit + 65536):
             return JSONResponse({"detail": "The request exceeds the 10 MB upload limit."}, status_code=413)
-    response = await call_next(request)
+    timing = Timing("Request & access")
+    token = current.set(timing)
+    failed = True
+    try:
+        response = await call_next(request)
+        failed = response.status_code >= 400
+    finally:
+        current.reset(token)
+        operation = {"chat": "Chat", "upload_document": "Upload", "workspace": "Workspace"}.get(
+            getattr(request.scope.get("endpoint"), "__name__", ""))
+        if timing.owner and operation:
+            await run_in_threadpool(timing.finish, operation, failed)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
@@ -73,6 +88,32 @@ def require_subject(db, subject_id: str, owner_id: str):
         raise HTTPException(404, "Subject not found.")
 
 
+def owner(request: Request):
+    owner_id = authenticate(request)
+    timing = current.get()
+    if timing:
+        timing.owner = owner_id
+    return owner_id
+
+
+@app.get("/api/performance")
+def performance(owner_id: str = Depends(owner)):
+    history = samples(owner_id)
+    if history is None:
+        raise HTTPException(503, "Performance history is unavailable.")
+    with connect(owner_id) as db:
+        pending = db.execute("SELECT status FROM documents WHERE owner=? AND status IN ('queued','processing')", (owner_id,)).fetchall()
+        providers = [dict(row) for row in db.execute("""
+            SELECT m.provider, COUNT(*) AS replies, AVG(m.latency_ms) AS average_ms,
+                   MAX(m.latency_ms) AS slowest_ms
+            FROM messages m JOIN conversations c ON c.id=m.conversation_id
+            WHERE c.owner=? AND m.role='assistant' AND m.latency_ms IS NOT NULL
+            GROUP BY m.provider ORDER BY average_ms DESC""", (owner_id,))]
+    return {"samples": history, "providers": providers,
+            "queued": sum(row["status"] == "queued" for row in pending),
+            "processing": sum(row["status"] == "processing" for row in pending)}
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
@@ -99,12 +140,15 @@ def workspace(request: Request, response: Response):
             db.execute("INSERT INTO subjects VALUES (?,?,?)", (uuid.uuid4().hex, owner_id, "General"))
         response.set_cookie(COOKIE, token, max_age=60*60*24*30, httponly=True,
                             secure=settings.cookie_secure, samesite="strict", path="/api")
+    current.get().owner = owner_id
+    stage("Load workspace")
     if settings.auth_mode == "supabase":
-        ensure_account(owner_id)
+        ensure_account(owner_id, request.headers.get("authorization", ""))
     with connect(owner_id) as db:
         subjects = [dict(row) for row in db.execute("SELECT id,name FROM subjects WHERE owner=? ORDER BY name", (owner_id,))]
         docs = [dict(row) for row in db.execute("SELECT d.id,d.subject_id,d.name,d.file_type,d.size,d.status,d.error,d.pages,d.chunk_count,d.created_at,d.embedding_model,s.name AS subject FROM documents d JOIN subjects s ON s.id=d.subject_id WHERE d.owner=? ORDER BY d.created_at DESC", (owner_id,))]
         conversations = [dict(row) for row in db.execute("SELECT id,subject_id,title,created_at FROM conversations WHERE owner=? ORDER BY created_at DESC LIMIT 50", (owner_id,))]
+    stage("Providers & usage")
     available, preferred, key_source = credentials.catalog(owner_id)
     return {"subjects": subjects, "documents": docs, "conversations": conversations,
             "providers": available, "default_provider": preferred, "default_key_source": key_source,
@@ -189,7 +233,9 @@ def store_document(owner_id: str, subject_id: str, name: str, content: bytes) ->
             return {"id": duplicate["id"], "status": duplicate["status"], "duplicate": True}
         if db.execute("SELECT COUNT(*) FROM documents WHERE owner=?", (owner_id,)).fetchone()[0] >= settings.max_documents:
             raise HTTPException(409, "This workspace supports up to 50 documents. Delete a document first.")
+        stage("File storage")
         storage.write(owner_id, document_id, content, file_type)
+        stage("Queue & commit")
         db.execute("INSERT INTO documents (id,owner,subject_id,name,file_type,content_hash,size,created_at) VALUES (?,?,?,?,?,?,?,?)", (document_id, owner_id, subject_id, name, file_type, digest, len(content), time.time()))
         if settings.postgres:
             db.execute("SELECT enqueue_document(?)", (document_id,))
@@ -199,6 +245,7 @@ def store_document(owner_id: str, subject_id: str, name: str, content: bytes) ->
 
 @app.post("/api/documents", status_code=202)
 async def upload_document(file: UploadFile = File(...), subject_id: str = Form(...), owner_id: str = Depends(owner)):
+    stage("File checks")
     rate_limit(owner_id, "upload")
     try:
         content = await file.read(settings.upload_limit + 1)
@@ -332,12 +379,14 @@ def grounded_answer(answer: dict, question: str, retrieved: list[dict]) -> dict:
 
 @app.post("/api/chat")
 def chat(body: ChatInput, owner_id: str = Depends(owner)):
+    stage("Setup & history")
     rate_limit(owner_id, "chat")
     started = time.monotonic()
     question = body.question.strip()
     if not question:
         raise HTTPException(422, "Enter a question.")
     provider, key_source = credentials.resolve(owner_id, body.provider, body.key_source)
+    current.get().provider = body.provider
     with connect(owner_id) as db:
         history = []
         if body.conversation_id:
@@ -354,7 +403,9 @@ def chat(body: ChatInput, owner_id: str = Depends(owner)):
         last_user = next((message["content"] for message in reversed(history) if message["role"] == "user"), "")
         query = f"{last_user} {question}"
     overview = bool(re.search(r"\b(summari[sz]e|main ideas|important concepts|revision)\b", question, re.I))
+    stage("Search notes")
     retrieved = retrieve(owner_id, body.subject_id, query, overview=overview)
+    stage("Prepare answer")
     answer = {"answer": ABSTENTION, "source_ids": [], "insufficient": True}
     if retrieved:
         if body.provider == "evidence":
@@ -371,8 +422,11 @@ def chat(body: ChatInput, owner_id: str = Depends(owner)):
         else:
             if key_source == "demo":
                 credentials.reserve_demo(owner_id)
+            stage("AI generation")
             answer = generate(body.provider, question, retrieved, history, provider) if key_source == "personal" else generate(body.provider, question, retrieved, history)
+            stage("Check citations")
             answer = grounded_answer(answer, question, retrieved)
+    stage("Save conversation")
     selected_ids = set(answer["source_ids"])
     sources = [{"id": f"S{i}", "chunk_id": source["id"], "document_id": source["document_id"],
                 "name": source["name"], "page": source["page"], "text": source["text"]}

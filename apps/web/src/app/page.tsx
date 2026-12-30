@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  Activity,
   ArrowDownToLine,
   ArrowLeft,
   ArrowRight,
@@ -60,6 +61,7 @@ import {
 import { AuthGate } from "@/components/auth-gate";
 import { ThemeToggle } from "@/components/theme-provider";
 import { ProviderSettings } from "@/components/provider-settings";
+import { PerformancePanel } from "@/components/performance-panel";
 
 import { StudioMark } from "@/components/studio-mark";
 import { FolderArt } from "./designs/folder-art";
@@ -216,7 +218,7 @@ function StudyWorkspace() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [modal, setModal] = useState<"upload" | "subject" | "settings" | null>(
+  const [modal, setModal] = useState<"upload" | "subject" | "settings" | "performance" | null>(
     null,
   );
 
@@ -689,6 +691,11 @@ function StudyWorkspace() {
               <span className="saved-count">
                 {docs.filter((d) => saved.includes(d.id)).length}
               </span>
+            </button>
+            <button title="Performance" aria-label="Performance" disabled={!data}
+              onClick={() => setModal("performance")}>
+              <Activity />
+              <span>Performance</span>
             </button>
             <h2>
               <span>Subjects</span>
@@ -1581,6 +1588,11 @@ function StudyWorkspace() {
               </p>
             )}
           </form>
+        </Modal>
+      )}
+      {modal === "performance" && (
+        <Modal title="Performance" wide onClose={() => setModal(null)}>
+          <PerformancePanel />
         </Modal>
       )}
       {modal === "settings" && (

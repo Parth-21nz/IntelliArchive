@@ -34,6 +34,63 @@ def test_signed_identity(signed_token):
     assert auth.verify_token(make()) == uuid.UUID(subject).hex
 
 
+def test_delete_requires_fresh_password_and_matching_owner(client, monkeypatch, signed_token):
+    from app import accounts
+    subject, make = signed_token
+    calls = []
+    monkeypatch.setattr(settings, "auth_mode", "supabase")
+    monkeypatch.setattr(settings, "supabase_storage_key", "sb_secret_test")
+    monkeypatch.setattr(auth, "confirm_identity", lambda *_: None)
+    monkeypatch.setattr(accounts, "admin", lambda method, owner: calls.append((method, owner)))
+    headers = {"Authorization": "Bearer " + make()}
+    assert client.get("/api/workspace", headers=headers).status_code == 200
+
+    def remove(proof):
+        return client.request("DELETE", "/api/account", headers=headers, json={"password_session": proof})
+
+    fresh = [{"method": "password", "timestamp": int(time.time())}]
+    assert remove(make()).status_code == 403
+    assert remove(make(amr=[{"method": "password", "timestamp": time.time()-600}])).status_code == 403
+    assert remove(make(amr=fresh, sub=str(uuid.uuid4()))).status_code == 403
+    assert not calls
+    assert remove(make(amr=fresh)).status_code == 204
+    assert calls == [("GET", uuid.UUID(subject).hex), ("DELETE", uuid.UUID(subject).hex)]
+
+
+def test_deleted_session_cannot_bootstrap(client, monkeypatch, signed_token):
+    monkeypatch.setattr(settings, "auth_mode", "supabase")
+    monkeypatch.setattr(auth.httpx, "get", lambda *a, **kw: httpx.Response(403))
+    headers = {"Authorization": "Bearer " + signed_token[1]()}
+    for _ in range(2):
+        assert client.get("/api/workspace", headers=headers).status_code == 401
+
+
+def test_account_removal_retries_private_cleanup(client, monkeypatch):
+    from app import accounts
+    from app.db import connect
+    from app.main import store_document
+    with connect() as db:
+        subject = db.execute("SELECT * FROM subjects").fetchone()
+    owner = subject["owner"]
+    doc = store_document(owner, subject["id"], "example.txt", b"test")["id"]
+    calls = []
+    monkeypatch.setattr(accounts, "admin", lambda *args: calls.append(args))
+    with monkeypatch.context() as context:
+        def unavailable(*args):
+            raise storage.StorageError()
+        context.setattr(storage, "delete", unavailable)
+        with pytest.raises(HTTPException):
+            accounts.purge(owner)
+    assert not calls
+    with connect() as db:
+        assert db.execute("SELECT document_id FROM file_cleanup").fetchone()[0] == doc
+    accounts.purge(owner)
+    assert calls == [("DELETE", owner)]
+    assert not (settings.files / doc).exists()
+    with connect() as db:
+        assert not db.execute("SELECT * FROM workspaces").fetchone()
+
+
 def test_jwks_unavailable_is_retryable_and_sanitized(monkeypatch):
     def unavailable(_):
         raise jwt.PyJWKClientConnectionError("internal connection details")
@@ -62,6 +119,7 @@ def test_tampered_token_rejected(signed_token):
 
 
 def test_account_mode_never_falls_back_to_cookie(client, monkeypatch, signed_token):
+    monkeypatch.setattr(auth, "confirm_identity", lambda *_: None)
     monkeypatch.setattr(settings, "auth_mode", "supabase")
     assert client.get("/api/workspace").status_code == 401
     assert client.get("/api/documents/missing/pages").status_code == 401

@@ -9,6 +9,7 @@ import time
 import uuid
 
 from .config import settings
+from .performance import Timing
 from .db import connect, initialize
 from .ingestion import chunk_pages, extract_pages
 from .providers import ProviderError, embed, embedding_fingerprint
@@ -63,17 +64,25 @@ def process_one(document_id=None, expected_owner=None, queue_id=None):
         document_id, owner_id = job["id"], job["owner"]
         db.execute("UPDATE documents SET status='processing', error=NULL, attempts=attempts+1, job_token=?, lease_until=? WHERE id=? AND owner=?",
                    (token, now + (120 if queue_id else settings.lease_seconds), document_id, owner_id))
+    timing = Timing("Read file")
+    timing.owner = owner_id
+    if not job["attempts"]:
+        timing.parts["Queue wait"] = max(0, (time.time() - job["created_at"]) * 1000)
     with Heartbeat(document_id, owner_id, token, queue_id):
         try:
             content = storage.read(owner_id, document_id)
             if hashlib.sha256(content).hexdigest() != job["content_hash"]:
                 raise ValueError("The stored file does not match this uploaded document version. Upload a fresh copy.")
+            timing.switch("Extract text")
             pages = extract_pages(content, job["file_type"])
+            timing.switch("Split text")
             chunks = chunk_pages(pages)
+            timing.switch("Embeddings")
             embedding_provider = embedding_fingerprint().split(":", 1)[0]
             personal = credentials.load(owner_id, embedding_provider, system=True) if embedding_provider in {"gemini", "openai"} else None
             texts = [chunk["text"] for chunk in chunks]
             vectors = embed(texts, api_key=personal["key"]) if personal else embed(texts)
+            timing.switch("Save index")
             with connect(system=True) as db:
                 db.execute("BEGIN IMMEDIATE")
                 current = db.execute("SELECT id FROM documents WHERE id=? AND owner=? AND job_token=? AND status='processing'", (document_id, owner_id, token)).fetchone()
@@ -88,12 +97,16 @@ def process_one(document_id=None, expected_owner=None, queue_id=None):
                     db.execute("UPDATE documents SET status='ready', pages=?, chunk_count=?, embedding_model=?, lease_until=NULL, job_token=NULL WHERE id=? AND owner=? AND job_token=?",
                         (len(pages), len(chunks), embedding_fingerprint(), document_id, owner_id, token))
         except Exception as exc:
+            timing.finish("Indexing", True)
             error = str(exc) if isinstance(exc, (ValueError, ProviderError, storage.StorageError)) else "Processing failed. Try uploading a fresh copy or retrying."
             logger.warning("Document processing failed: document=%s type=%s", document_id, type(exc).__name__)
             with connect(system=True) as db:
                 db.execute("UPDATE documents SET status='failed', error=?, lease_until=NULL, job_token=NULL WHERE id=? AND owner=? AND job_token=?", (error, document_id, owner_id, token))
             if queue_id:
                 raise IngestionFailure(error) from None
+        else:
+            if current:
+                timing.finish("Indexing", False)
     return True
 
 

@@ -294,6 +294,29 @@ IntelliArchive/
 
 Use `npm ci` for the locked JavaScript dependencies. `apps/api/requirements.lock` records the current tested Python runtime snapshot; install it alongside `requirements-dev.txt` to reproduce the checked environment. Bounded requirements allow intentional updates.
 
+## Account recovery and deletion
+
+In Supabase mode, select **Forgot password?** on the sign-in screen. Open the email link in the same browser profile that requested it, then enter the new password twice. Allow the exact local web origin in Supabase Auth redirect settings.
+
+Open **Account** beside **Sign out** to delete the signed-in workspace. Enter the current password and type `DELETE`. This permanently removes the account, originals, notes, conversations, stored provider keys, usage records and local timing history. Separately retained backups have their own lifecycle. If private storage is unavailable, the worker retries file cleanup. Repeat the account deletion if the app reports an incomplete removal. The server needs an admin-capable Supabase backend key for this operation. Never put it in browser settings.
+
+## Backup and restore
+
+[workspace_backup.py](scripts/workspace_backup.py) creates an encrypted archive for one Supabase workspace, including its private originals, pages, index, conversations, citations, encrypted credentials and demo counts. Pause writes and let indexing finish first. Set `IA_BACKUP_KEY` to a dedicated Fernet key from a secret manager. Keep that key and the original `CREDENTIAL_ENCRYPTION_KEY` separately from the archive.
+
+```sh
+python scripts/workspace_backup.py backup ACCOUNT_UUID notes.iabackup
+python scripts/workspace_backup.py restore ACCOUNT_UUID notes.iabackup
+```
+
+Restore requires the same Auth identity and a migrated target without that workspace. Restore before opening the app, which initializes missing workspaces on sign-in. Existing workspaces and differing originals are never overwritten. If interrupted, retry with the same archive. The script checks each original against its saved hash. Verify source pages, downloads and chat history after recovery. Treat archives as private and retire them under your retention policy.
+
+This is application-level recovery. Supabase Auth users, project settings, SQL migrations, in-flight jobs, temporary logs and timing samples are outside the archive. Managed project backups and email delivery need separate operational checks.
+
+### Development acceptance check
+
+With other workers stopped, run `python scripts/phase5_check.py --development` against a development project. It creates two temporary users, verifies generated confirmation and recovery links without emailing anyone, tests cross-account isolation, restarts a worker with an expired test lease, restores synthetic notes, and removes the test accounts. It targets only its own jobs. The normal shared queue stays available for other work. If interrupted, check for leftover test users before repeating the run.
+
 ## Roadmap
 
 - [x] Local library, background ingestion, cited chat, and saved conversations.
@@ -303,6 +326,7 @@ Use `npm ci` for the locked JavaScript dependencies. `apps/api/requirements.lock
 - [x] Supabase account integration and private object storage; development project configured and readiness checks passing.
 - [x] PostgreSQL/pgvector migrations, owner policies, and PGMQ job integration.
 - [x] Automated checks for the application and PostgreSQL integration.
-- [ ] Real-project two-account acceptance, backups/restore, account recovery/deletion, and public launch.
+- [x] Two-account development checks, worker restart, encrypted workspace backup and restore, password recovery and account deletion.
+- [ ] Public launch (on hold).
 - [ ] A larger held-out evaluation set, retrieval experiments, and measured reranking.
 - [ ] Source-linked flashcards and quizzes, followed by DOCX/OCR support.

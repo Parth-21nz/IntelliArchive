@@ -1,0 +1,84 @@
+.history {
+  font-size: 13px;
+  border-collapse: collapse;
+  overflow-wrap: anywhere;
+}
+.history caption {
+  text-align: left;
+  font-weight: 600;
+}
+.history :is(th, td) {
+  padding: 8px 2px;
+  text-align: right;
+  border-bottom: 1px solid var(--rule);
+}
+.history :is(th, td):first-child { text-align: left; }
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.toolbar, .tabs, .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.panel .toolbar button, .panel .tabs button {
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px;
+  border-radius: 8px;
+}
+.panel button:hover, .panel button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--action);
+}
+.tabs, .stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.stats, .empty {
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 16px;
+  gap: 12px;
+}
+.stats, .panel small, .toolbar span {
+  color: var(--sub);
+  font-size: 13px;
+}
+.stats strong {
+  display: block;
+  font-size: 21px;
+  color: var(--ink);
+}
+.toolbar select {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  padding: 8px;
+  border-radius: 8px;
+  max-width: 75%;
+  min-width: 0;
+}
+.row { flex-wrap: wrap; }
+.row > div {
+  width: 100%;
+  border-radius: 4px;
+  height: 7px;
+  background: var(--soft);
+}
+.row > div > div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--action);
+}
+@media (max-width: 560px) {
+  .tabs, .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
