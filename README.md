@@ -1,12 +1,12 @@
 # IntelliArchive
 
-**Ask questions about your notes. Follow the answer back to the source.**
+**Study with Studio** · Organize your notes, ask questions, and check answers against the original pages.
 
 IntelliArchive is a local-first study workspace built with **Next.js, TypeScript, and FastAPI**. Upload course notes, organize them by subject, and ask questions through a retrieval-augmented generation (RAG) pipeline. Answers link to the supporting document and page so you can check the evidence yourself.
 
-[Getting started](#getting-started) · [Using Studio](#using-studio) · [Architecture](#architecture) · [Design decisions](docs/BUILD_STEPS.md) · [Provider setup](docs/PROVIDERS.md) · [Verification](docs/VERIFICATION.md)
+[Using Studio](#using-studio) · [Getting started](#getting-started) · [Model setup](#configure-a-model) · [Architecture](#architecture) · [Verification](#tests-and-evaluation) · [Troubleshooting](#troubleshooting)
 
-![Studio study desk showing subject folders, search, and the notes list](docs/images/studio-desk.png)
+![Studio study desk showing subject folders, search, and the notes list](assets/studio-desk.png)
 
 ## Using Studio
 
@@ -50,7 +50,7 @@ The [design gallery](http://127.0.0.1:3000/designs) compares Studio, Folio, and 
 | AI                  | Native Gemini, Anthropic, Cohere, and Ollama adapters; shared OpenAI-compatible adapter  |
 | Verification        | pytest, TypeScript checks, production builds, retrieval smoke evaluation, browser checks |
 
-Supported generation providers include **Gemini, OpenAI, Anthropic, Mistral, Groq, DeepSeek, xAI, Together AI, OpenRouter, Cohere, Ollama**, and a configurable OpenAI-compatible endpoint. Azure OpenAI v1 can use the custom endpoint where its deployment supports that contract. See the [provider guide](docs/PROVIDERS.md) for configuration and limitations.
+Supported generation providers include **Gemini, OpenAI, Anthropic, Mistral, Groq, DeepSeek, xAI, Together AI, OpenRouter, Cohere, Ollama**, and a configurable OpenAI-compatible endpoint. Azure OpenAI v1 can use the custom endpoint where its deployment supports that contract. See the [backend configuration template](apps/api/.env.example) for provider settings.
 
 ## Getting started
 
@@ -99,7 +99,7 @@ EMBEDDING_PROVIDER=none
 
 The key belongs only in the backend environment file. Keep an existing configured `.env`; the example above is for a fresh setup. The full list of settings is in [`.env.example`](apps/api/.env.example).
 
-Leave all API keys blank to use **evidence mode**. It quotes a retrieved source passage and does not generate an explanation. If you want local model inference, configure Ollama separately as described in the [provider guide](docs/PROVIDERS.md).
+Leave all API keys blank to use **evidence mode**. It quotes a retrieved source passage and does not generate an explanation. If you want local model inference, configure Ollama separately using the Ollama settings in [the backend template](apps/api/.env.example).
 
 ### Start the app
 
@@ -205,8 +205,6 @@ flowchart LR
 | Separate generation and embedding settings | Switch answer vendors without rebuilding a compatible index | More provider-specific behavior to test and maintain                   |
 | Completed answers before display           | Validate source IDs before presenting the response          | True token streaming remains future work                               |
 
-The [build guide](docs/BUILD_STEPS.md) explains the implementation stages, recovery behavior, alternative designs, and criteria for moving to the next architecture.
-
 ## Tests and evaluation
 
 From the repository root on Windows:
@@ -224,7 +222,7 @@ The recorded verification for this milestone includes **52 passing backend tests
 
 The retrieval smoke set contains **15 synthetic questions** on the included notes. Keyword retrieval found the labeled passage within the top three results for **12 of 12 answerable questions** and returned no passage for **2 of 3 unsupported questions**. The remaining lexical false positive demonstrates why matching passages does not establish answerability.
 
-These results are development checks on a small authored dataset, not held-out accuracy or production performance claims. Gemini has been checked live; the other vendor adapters have mocked contract coverage. See [verification details](docs/VERIFICATION.md).
+These results are development checks on a small authored dataset, not held-out accuracy or production performance claims. Gemini has been checked live; the other vendor adapters have mocked contract coverage.
 
 ### Check your provider configuration
 
@@ -275,7 +273,7 @@ IntelliArchive/
 │       ├── src/app/             # Library, chat, dialogs, and styles
 │       ├── src/lib/             # Typed API client
 │       └── next.config.ts       # API proxy and request timeout
-├── docs/                       # Build decisions, setup, verification, screenshots
+├── assets/                     # Studio screenshot for the README
 ├── examples/                   # Original sample course notes
 ├── scripts/                    # Combined launcher and provider diagnostic
 ├── package-lock.json           # Locked frontend dependency tree

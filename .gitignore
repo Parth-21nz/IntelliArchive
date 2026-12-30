@@ -11,6 +11,8 @@ service-account*.json
 *.key
 *.p12
 *.pfx
+doc/
+/docs/
 
 # JavaScript dependencies, build output, and caches
 node_modules/
