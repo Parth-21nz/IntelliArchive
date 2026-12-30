@@ -15,7 +15,7 @@ def main():
     python = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     if python.exists() and Path(sys.executable).resolve() != python.resolve():
         raise SystemExit(subprocess.call([str(python), __file__]))
-    if any(importlib.util.find_spec(name) is None for name in ["fastapi", "uvicorn", "pypdf", "httpx", "dotenv", "python_multipart"]):
+    if any(importlib.util.find_spec(name) is None for name in ["fastapi", "uvicorn", "pypdf", "httpx", "dotenv", "python_multipart", "psycopg", "jwt"]):
         raise SystemExit("Install Python dependencies first: python -m pip install -r apps/api/requirements-dev.txt")
     node = shutil.which("node")
     next_bin = ROOT / "node_modules/next/dist/bin/next"

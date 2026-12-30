@@ -27,28 +27,31 @@ The [design gallery](http://127.0.0.1:3000/designs) compares Studio, Folio, and 
 
 ## Features
 
+- **Light and dark themes:** a sun/moon toggle remembers your browser preference and initially follows your system theme.
 - **Notes library:** subjects, search, file previews, original-file downloads, and deletion.
 - **PDF, TXT, and Markdown uploads:** selectable-text PDFs and UTF-8 text files, with page references preserved during extraction.
 - **Background processing:** visible queued, processing, ready, and failed states; deduplication, retries, persisted job leases, and transactional reindexing.
 - **Source-linked answers:** clickable citations open the retrieved passage and its original page text.
-- **Scoped retrieval:** questions search only the current browser workspace and the selected subject.
-- **Hybrid search:** BM25 keyword retrieval can be combined with embedding similarity using reciprocal rank fusion.
+- **Scoped retrieval:** questions search only the current workspace/account and selected subject.
+- **Hybrid search:** local BM25 or PostgreSQL full-text ranking combines with optional vector similarity using reciprocal rank fusion.
 - **Saved conversations:** chat history and a short-history heuristic for follow-up questions.
-- **Interchangeable AI providers:** separate server-side keys and model settings, with Gemini as the initial option.
+- **Personal keys and demo access:** encrypted account keys and model IDs for major providers, with an explicit Gemini demo option and a configurable daily allowance.
 - **No-key evidence mode:** try the workflow using source excerpts without calling a generation model.
 - **Sample workspace:** original notes on operating systems, database systems, and computer networks.
+- **Optional accounts and cloud persistence:** Supabase email/password sign-in, JWT verification, private originals, account-scoped SQL policies, and durable PGMQ jobs.
 
 ## Tech stack
 
-| Layer               | Current implementation                                                                   |
-| ------------------- | ---------------------------------------------------------------------------------------- |
-| Frontend            | Next.js 16, React 19, TypeScript, CSS, Lucide icons                                      |
-| API                 | Python 3.12, FastAPI, Uvicorn                                                            |
-| Persistence         | SQLite with foreign keys and WAL; local file storage                                     |
-| Document processing | pypdf, page-aware word windows, separate Python worker                                   |
-| Retrieval           | BM25; optional 768-dimensional embeddings, cosine similarity, rank fusion                |
-| AI                  | Native Gemini, Anthropic, Cohere, and Ollama adapters; shared OpenAI-compatible adapter  |
-| Verification        | pytest, TypeScript checks, production builds, retrieval smoke evaluation, browser checks |
+| Layer               | Current implementation                                                                             |
+| ------------------- | -------------------------------------------------------------------------------------------------- |
+| Frontend            | Next.js 16, React 19, TypeScript, CSS, Lucide icons                                                |
+| API                 | Python 3.12, FastAPI, Uvicorn                                                                      |
+| Persistence         | SQLite/local files by default; opt-in PostgreSQL/pgvector and private Supabase Storage             |
+| Accounts and jobs   | Local cookie workspaces/SQL jobs; opt-in Supabase Auth and PGMQ                                    |
+| Document processing | pypdf, page-aware word windows, separate Python worker                                             |
+| Retrieval           | Local BM25 or cloud English FTS; optional 768-dimensional vectors and rank fusion                  |
+| AI                  | Native Gemini, Anthropic, Cohere, and Ollama adapters; shared OpenAI-compatible adapter            |
+| Verification        | pytest, PostgreSQL/PGlite RLS tests, TypeScript, production builds, retrieval smoke evaluation, CI |
 
 Supported generation providers include **Gemini, OpenAI, Anthropic, Mistral, Groq, DeepSeek, xAI, Together AI, OpenRouter, Cohere, Ollama**, and a configurable OpenAI-compatible endpoint. Azure OpenAI v1 can use the custom endpoint where its deployment supports that contract. See the [backend configuration template](apps/api/.env.example) for provider settings.
 
@@ -66,7 +69,7 @@ Run the following commands from the repository root after cloning your copy of t
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r apps\api\requirements-dev.txt
+.\.venv\Scripts\python.exe -m pip install -r apps\api\requirements.lock -r apps\api\requirements-dev.txt
 npm ci
 
 if (-not (Test-Path apps\api\.env)) {
@@ -78,7 +81,7 @@ if (-not (Test-Path apps\api\.env)) {
 
 ```bash
 python3.12 -m venv .venv
-.venv/bin/python -m pip install -r apps/api/requirements-dev.txt
+.venv/bin/python -m pip install -r apps/api/requirements.lock -r apps/api/requirements-dev.txt
 npm ci
 
 if [ ! -f apps/api/.env ]; then
@@ -98,6 +101,8 @@ EMBEDDING_PROVIDER=none
 ```
 
 The key belongs only in the backend environment file. Keep an existing configured `.env`; the example above is for a fresh setup. The full list of settings is in [`.env.example`](apps/api/.env.example).
+
+This administrator key powers **Gemini · Demo**. Users add their own keys through **Models & API keys**, and can select **My key** or **Demo** in chat. Run `scripts/configure_key_store.py` once to initialize the separate encryption secret, apply the cloud migrations, and restart both backend services. Back up the encryption secret separately from the database.
 
 Leave all API keys blank to use **evidence mode**. It quotes a retrieved source passage and does not generate an explanation. If you want local model inference, configure Ollama separately using the Ollama settings in [the backend template](apps/api/.env.example).
 
@@ -161,13 +166,15 @@ GEMINI_EMBEDDING_MODEL=gemini-embedding-001
 
 After enabling embeddings, restart both backend services and choose **Reindex** from each existing note’s three-dot menu. Changing `.env` does not retroactively embed documents. The chat shows index coverage for the selected notes. A provider/model/dimension fingerprint prevents incompatible stored vectors from being compared.
 
-Embeddings currently live in SQLite as JSON, with similarity computed in Python. This keeps the implementation easy to inspect, at the cost of scanning the authorized library. PostgreSQL/pgvector is a future milestone.
+In local mode, vectors live in SQLite as JSON and similarity is computed in Python. Cloud mode uses indexed PostgreSQL full-text retrieval and pgvector cosine search with owner/subject filters. Cloud keyword ranking differs from local BM25; both fuse keyword and semantic result lists.
 
 ### Duplicate uploads
 
 Duplicate detection uses **SHA-256 of the original file bytes within one workspace and one subject**. Renaming an identical file reuses the existing document. Uploading it into another subject or workspace creates a separate record and physical copy so ownership and deletion stay independent. Changes to file bytes, including PDF metadata, create a different hash. This is scoped deduplication, not global storage deduplication.
 
 ## Architecture
+
+Local mode is the default. Cloud mode replaces cookie identity, local files, SQLite, and local job polling with verified Supabase accounts, private Storage, PostgreSQL/pgvector, and PGMQ. It preserves the document, citation, and conversation API. The [database migrations](apps/api/migrations) define the schema, queue, and access policies. Existing local data is never automatically assigned to a cloud account.
 
 ```mermaid
 flowchart LR
@@ -211,6 +218,7 @@ From the repository root on Windows:
 
 ```powershell
 npm run typecheck
+npm run test:postgres
 npm run build
 .\.venv\Scripts\python.exe -m pytest -c apps\api\pytest.ini apps\api\tests -q
 .\.venv\Scripts\python.exe apps\api\evals\run.py --output artifacts\retrieval-report.json
@@ -218,7 +226,7 @@ npm run build
 
 On macOS/Linux, replace `.\.venv\Scripts\python.exe` with `.venv/bin/python` and use forward slashes in paths.
 
-The recorded verification for this milestone includes **52 passing backend tests**, a successful production frontend build, and a live browser check with a cited Gemini answer. Tests cover actual PDF page provenance, ownership checks, saved chats, scoped deduplication, processing recovery, deletion during processing, semantic index compatibility, provider contracts, and transient retries.
+Verification includes backend regression tests, embedded PostgreSQL tests for two-account RLS/native search, TypeScript checks, production builds, and the earlier live Gemini browser check. New tests cover JWT verification, cloud-key classification, private Storage request contracts, abandoned-upload cleanup, and queue retry/stale-delivery handling.
 
 The retrieval smoke set contains **15 synthetic questions** on the included notes. Keyword retrieval found the labeled passage within the top three results for **12 of 12 answerable questions** and returned no passage for **2 of 3 unsupported questions**. The remaining lexical false positive demonstrates why matching passages does not establish answerability.
 
@@ -235,26 +243,26 @@ The diagnostic sends public example text through the configured generation adapt
 
 ## Data handling and current limits
 
-- **Local sessions:** workspaces use an HttpOnly, SameSite cookie with a 30-day browser lifetime. This is browser-specific access, not account login. There is no recovery UI if the cookie is cleared or expires.
+- **Sessions:** local workspaces use an HttpOnly, SameSite cookie with a 30-day lifetime and no recovery UI. Cloud mode requires Supabase account tokens; local cookies cannot authenticate cloud requests. The browser SDK persists cloud sessions in browser storage.
 - **Persistence:** originals, SQLite records, and derived indexes are under `apps/api/data/`. That directory is excluded from Git. Back up the directory if you need to preserve a local workspace.
-- **External processing:** original PDFs stay in local storage. An embedding provider receives extracted chunks; the selected generation provider receives the question, retrieved passages, and recent conversation context. Review vendor policies before using sensitive notes.
+- **External processing:** originals stay on disk in local mode or in private Supabase Storage in cloud mode. Embedding providers receive extracted chunks; generation providers receive the question, retrieved passages, and recent conversation context. Review vendor policies before using sensitive notes.
 - **Deletion:** removing a document deletes its file, pages, chunks, and saved source excerpts. Existing generated answer text remains and may contain quotations from the deleted note.
 - **Extraction:** scanned PDFs, handwriting, DOCX, and image uploads are unsupported. Columns, equations, tables, and diagrams may not extract accurately.
 - **Answer quality:** prompts and citation validation reduce errors but cannot guarantee factual correctness, semantic grounding, or resistance to instructions embedded in notes.
-- **Deployment:** the current edition binds to loopback and is intended for local use. Public deployment needs account authentication, durable cloud storage, stronger resource controls, and operational hardening.
+- **Local access** — The launcher binds the web app and API to 127.0.0.1. You can use Supabase for accounts, storage, and indexing while running all three services locally.
 
 ## Troubleshooting
 
-| Symptom                                   | What to check                                                                                                   |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Notes remain queued                       | Start the separate document worker; the combined launcher starts it automatically                               |
-| Gemini is unavailable in the selector     | Set its backend API key, restart the API, and refresh the app                                                   |
-| Semantic search shows keyword only        | Enable an embedding provider, restart the API and worker, then reindex existing notes                           |
-| An identical upload appears twice on disk | Check whether the records belong to different subjects or browser workspaces                                    |
-| Model returns HTTP 503                    | Temporary overload is retried up to twice on the same endpoint; try later or configure another accessible model |
-| Model returns HTTP 429                    | Check the provider's rate limits, quota, and billing                                                            |
-| A PDF has no readable text                | Use a PDF containing selectable text; this release does not perform OCR                                         |
-| A different library appears               | Use the same browser profile and `127.0.0.1` host as before                                                     |
+| Symptom                                   | What to check                                                                                                    |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Notes remain queued                       | Start the separate document worker; the combined launcher starts it automatically                                |
+| Gemini is unavailable in the selector     | Save a personal key in Models & API keys, or configure a backend key for demo access and restart the API         |
+| Semantic search shows keyword only        | Enable an embedding provider, restart the API and worker, then reindex existing notes                            |
+| An identical upload appears twice on disk | Check whether the records belong to different subjects or browser workspaces                                     |
+| Model returns HTTP 503                    | Temporary overload is retried up to twice on the same endpoint; try later or configure another accessible model  |
+| Model returns HTTP 429                    | Check the error: a demo allowance resets at 00:00 UTC; vendor limits require checking provider quota and billing |
+| A PDF has no readable text                | Use a PDF containing selectable text; this release does not perform OCR                                          |
+| A different library appears               | Use the same browser profile and `127.0.0.1` host as before                                                      |
 
 The API proxy allows a finite 300-second request window to accommodate bounded provider attempts. Authentication, quota errors, and ambiguous network timeouts are not retried automatically. Providers and models are never silently switched after a failure.
 
@@ -267,27 +275,34 @@ IntelliArchive/
 │   │   ├── app/                 # API, storage, ingestion, retrieval, providers, worker
 │   │   ├── evals/               # Labeled smoke questions and retrieval runner
 │   │   ├── tests/               # Backend integration and provider contract tests
+│   │   ├── migrations/          # Versioned PostgreSQL schema, RLS, and queue wrappers
 │   │   ├── .env.example         # Public configuration template; no real keys
-│   │   └── requirements*.txt    # Runtime and development dependencies
+│   │   ├── .env.cloud.example   # Optional cloud configuration template
+│   │   └── requirements*        # Runtime/development requirements and tested lock
 │   └── web/
 │       ├── src/app/             # Library, chat, dialogs, and styles
 │       ├── src/lib/             # Typed API client
 │       └── next.config.ts       # API proxy and request timeout
 ├── assets/                     # Studio screenshot for the README
 ├── examples/                   # Original sample course notes
-├── scripts/                    # Combined launcher and provider diagnostic
+├── scripts/                    # Launcher, diagnostics, migrator, PostgreSQL checks
+├── supabase/                   # Private bucket policy and restricted login setup
+├── .github/workflows/          # Application and native cloud-database CI
 ├── package-lock.json           # Locked frontend dependency tree
 └── README.md
 ```
 
-Use `npm ci` to install the locked frontend dependencies. `apps/api/requirements.lock` records the original tested Python runtime package versions; the bounded runtime/development requirements allow intentional dependency updates.
+Use `npm ci` for the locked JavaScript dependencies. `apps/api/requirements.lock` records the current tested Python runtime snapshot; install it alongside `requirements-dev.txt` to reproduce the checked environment. Bounded requirements allow intentional updates.
 
 ## Roadmap
 
 - [x] Local library, background ingestion, cited chat, and saved conversations.
 - [x] Multiple provider adapters, optional semantic retrieval, and a no-key evidence mode.
+- [x] Dark/light themes, encrypted personal API keys, and explicit demo access with daily allowances.
 - [x] Regression coverage, retrieval smoke evaluation, and Gemini browser verification.
-- [ ] Supabase accounts and private object storage.
-- [ ] PostgreSQL/pgvector, schema migrations, and an established production job queue.
+- [x] Supabase account integration and private object storage; development project configured and readiness checks passing.
+- [x] PostgreSQL/pgvector migrations, owner policies, and PGMQ job integration.
+- [x] Automated checks for the application and PostgreSQL integration.
+- [ ] Real-project two-account acceptance, backups/restore, account recovery/deletion, and public launch.
 - [ ] A larger held-out evaluation set, retrieval experiments, and measured reranking.
 - [ ] Source-linked flashcards and quizzes, followed by DOCX/OCR support.
