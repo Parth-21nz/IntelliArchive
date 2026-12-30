@@ -84,7 +84,11 @@ function Modal({
     <dialog
       ref={ref}
       className={`modal ${wide ? "wide" : ""}`}
-      onCancel={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      aria-label={title}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -201,6 +205,7 @@ function StudyWorkspace() {
     null,
   );
 
+  const [addingSubject, setAddingSubject] = useState(false);
   const [newSubject, setNewSubject] = useState("");
   const [uploadSubject, setUploadSubject] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -222,10 +227,16 @@ function StudyWorkspace() {
   const messageEnd = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const mounted = useRef(true);
+  const workspaceRevision = useRef(0);
+  const appliedRevision = useRef(0);
 
   const refresh = useCallback(async () => {
+    const revision = ++workspaceRevision.current;
     const workspace = await api<Workspace>("/workspace");
-    if (mounted.current) setData(workspace);
+    if (mounted.current && revision > appliedRevision.current) {
+      appliedRevision.current = revision;
+      setData(workspace);
+    }
   }, []);
 
   useEffect(() => {
@@ -307,7 +318,34 @@ function StudyWorkspace() {
     setTab("chat");
     setMobileNav(false);
   }
+  function addFiles(incoming: FileList) {
+    const selected = Array.from(incoming);
+    if (!selected.length || busy) return;
+    setError("");
+    setFiles((current) => [
+      ...current,
+      ...selected.filter(
+        (file) =>
+          !current.some(
+            (existing) =>
+              existing.name === file.name &&
+              existing.size === file.size &&
+              existing.lastModified === file.lastModified,
+          ),
+      ),
+    ]);
+  }
+  function closeForm() {
+    if (busy) return;
+    setError("");
+    setModal(null);
+    setFiles([]);
+    setDragging(false);
+  }
   function openUpload() {
+    setError("");
+    setAddingSubject(false);
+    setNewSubject("");
     setUploadSubject(
       scope ||
         subjects.find((item) => item.name === "General")?.id ||
@@ -469,6 +507,91 @@ function StudyWorkspace() {
           folders.findIndex((s) => s.id === id),
         ) % 3;
   }
+  const subjectForm = (modal === "subject" ||
+    (modal === "upload" && addingSubject)) && (
+    <form
+      className="subject-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (busy || !newSubject.trim()) return;
+        perform("subject", async () => {
+          const subject = await api<{ id: string; name: string }>(
+            "/subjects",
+            json({ name: newSubject.trim() }),
+          );
+          // Ignore polls that started before the new subject was committed.
+          appliedRevision.current = ++workspaceRevision.current;
+          setData(
+            (current) =>
+              current && {
+                ...current,
+                subjects: [
+                  ...current.subjects.filter((item) => item.id !== subject.id),
+                  subject,
+                ].sort((a, b) => a.name.localeCompare(b.name)),
+              },
+          );
+          if (modal === "upload") {
+            setUploadSubject(subject.id);
+            setAddingSubject(false);
+            requestAnimationFrame(() =>
+              document.getElementById("upload-subject")?.focus(),
+            );
+          } else {
+            library(subject.id);
+            setModal(null);
+            setNotice("Your new subject is ready.");
+          }
+          setNewSubject("");
+        });
+      }}
+    >
+      <label className="field-label">
+        Subject name
+        <input
+          autoFocus
+          required
+          maxLength={60}
+          disabled={!!busy}
+          value={newSubject}
+          onChange={(e) => {
+            setNewSubject(e.target.value);
+            setError("");
+          }}
+          placeholder="e.g. Machine Learning"
+        />
+      </label>
+      <div className="subject-actions">
+        {modal === "upload" && (
+          <button
+            type="button"
+            className="button secondary"
+            disabled={!!busy}
+            onClick={() => {
+              setAddingSubject(false);
+              setError("");
+              requestAnimationFrame(() =>
+                document.getElementById("new-upload-subject")?.focus(),
+              );
+            }}
+          >
+            Cancel
+          </button>
+        )}
+        <button
+          className="button primary"
+          disabled={!!busy || !newSubject.trim()}
+        >
+          {busy === "subject" ? (
+            <LoaderCircle className="spin" size={16} />
+          ) : (
+            <Plus size={16} />
+          )}{" "}
+          Create subject
+        </button>
+      </div>
+    </form>
+  );
   return (
     <div className="ia-studio workspace">
       <div className="st-wrap studio-live">
@@ -481,7 +604,10 @@ function StudyWorkspace() {
         )}
         <aside
           className={mobileNav ? "st-open" : ""}
-          onClick={() => setMobileNav(false)}
+          onClick={(e) => {
+            if ((e.target as Element).closest("button:not(.theme-toggle)"))
+              setMobileNav(false);
+          }}
         >
           <div className="st-brand">
             <StudioMark />
@@ -531,6 +657,7 @@ function StudyWorkspace() {
                 aria-label="Create subject"
                 title="Create subject"
                 onClick={() => {
+                  setError("");
                   setNewSubject("");
                   setModal("subject");
                 }}
@@ -594,6 +721,7 @@ function StudyWorkspace() {
             <button
               className="st-mobile ia-icon"
               aria-label="Open navigation"
+              aria-expanded={mobileNav}
               onClick={() => setMobileNav(true)}
             >
               <Menu />
@@ -611,7 +739,10 @@ function StudyWorkspace() {
                 {search ? (
                   <button
                     aria-label="Clear search"
-                    onClick={() => setSearch("")}
+                    onClick={() => {
+                      setSearch("");
+                      searchInput.current?.focus();
+                    }}
                   >
                     <X size={16} />
                   </button>
@@ -634,7 +765,7 @@ function StudyWorkspace() {
               Upload<span> notes</span>
             </button>
           </header>
-          {error && (
+          {error && !modal && !actions && !deleting && !viewer && (
             <div className="alert error" role="alert">
               <span>{error}</span>
               <button
@@ -1225,57 +1356,18 @@ function StudyWorkspace() {
         </Modal>
       )}
       {modal === "subject" && (
-        <Modal
-          error={error}
-          title="Create subject"
-          onClose={() => setModal(null)}
-        >
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              perform("subject", async () => {
-                const subject = await api<{ id: string }>(
-                  "/subjects",
-                  json({ name: newSubject }),
-                );
-                await refresh();
-                library(subject.id);
-                setModal(null);
-                setNotice("Your new subject is ready.");
-              });
-            }}
-          >
-            <label className="field-label">
-              Subject name
-              <input
-                autoFocus
-                required
-                maxLength={60}
-                value={newSubject}
-                onChange={(event) => setNewSubject(event.target.value)}
-                placeholder="e.g. Machine Learning"
-              />
-            </label>
-            <button
-              className="button primary full"
-              disabled={!!busy || !newSubject.trim()}
-            >
-              Create subject <Plus size={16} />
-            </button>
-          </form>
+        <Modal error={error} title="Create subject" onClose={closeForm}>
+          {subjectForm}
         </Modal>
       )}
       {modal === "upload" && (
-        <Modal
-          error={error}
-          title="Upload notes"
-          onClose={() => {
-            if (busy !== "upload") setModal(null);
-          }}
-        >
+        <Modal error={error} title="Upload notes" onClose={closeForm}>
+          {subjectForm}
           <form
             onSubmit={(event) => {
               event.preventDefault();
+              if (busy || addingSubject || !uploadSubject || !files.length)
+                return;
               perform("upload", async () => {
                 let added = 0;
                 let reused = 0;
@@ -1293,6 +1385,9 @@ function StudyWorkspace() {
                     );
                     if (result.duplicate) reused++;
                     else added++;
+                    setFiles((current) =>
+                      current.filter((item) => item !== file),
+                    );
                   }
                   setModal(null);
                   library(uploadSubject);
@@ -1314,20 +1409,38 @@ function StudyWorkspace() {
               });
             }}
           >
-            <label className="field-label">
-              Save to subject
-              <select
-                value={uploadSubject}
-                required
-                onChange={(event) => setUploadSubject(event.target.value)}
-              >
-                {data?.subjects.map((subject) => (
-                  <option key={subject.id} value={subject.id}>
-                    {subject.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {!addingSubject && (
+              <div className="upload-destination">
+                <label htmlFor="upload-subject">Save to subject</label>
+                <button
+                  id="new-upload-subject"
+                  className="text-button"
+                  type="button"
+                  disabled={!!busy}
+                  onClick={() => {
+                    setNewSubject("");
+                    setError("");
+                    setAddingSubject(true);
+                  }}
+                >
+                  <Plus size={16} />
+                  New subject
+                </button>
+                <select
+                  id="upload-subject"
+                  disabled={!!busy}
+                  value={uploadSubject}
+                  required
+                  onChange={(event) => setUploadSubject(event.target.value)}
+                >
+                  {data?.subjects.map((subject) => (
+                    <option key={subject.id} value={subject.id}>
+                      {subject.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div
               className={`dropzone ${dragging ? "dragging" : ""}`}
               onDragOver={(event) => {
@@ -1338,18 +1451,19 @@ function StudyWorkspace() {
               onDrop={(event) => {
                 event.preventDefault();
                 setDragging(false);
-                setFiles(Array.from(event.dataTransfer.files));
+                addFiles(event.dataTransfer.files);
               }}
             >
               <span className="upload-icon">
                 <Upload size={26} />
               </span>
-              <strong>Drop your notes right here</strong>
+              <strong>Drop your notes here</strong>
               <p>
                 or{" "}
                 <button
                   type="button"
                   className="text-button"
+                  disabled={!!busy}
                   onClick={() => fileInput.current?.click()}
                 >
                   browse files
@@ -1360,7 +1474,7 @@ function StudyWorkspace() {
                 <br />
                 Selectable-text PDFs only.
                 <br />
-                Identical files in the same workspace and subject are reused.
+                Duplicates in this subject are skipped.
               </small>
               <input
                 ref={fileInput}
@@ -1369,9 +1483,11 @@ function StudyWorkspace() {
                 multiple
                 className="visually-hidden"
                 aria-label="Select notes to upload"
-                onChange={(event) =>
-                  setFiles(Array.from(event.target.files || []))
-                }
+                disabled={!!busy}
+                onChange={(event) => {
+                  if (event.target.files) addFiles(event.target.files);
+                  event.target.value = "";
+                }}
               />
             </div>
             {files.map((file, index) => (
@@ -1384,6 +1500,7 @@ function StudyWorkspace() {
                 <button
                   type="button"
                   className="icon-button"
+                  disabled={!!busy}
                   aria-label={`Remove ${file.name}`}
                   onClick={() =>
                     setFiles((current) => current.filter((_, i) => i !== index))
@@ -1395,7 +1512,9 @@ function StudyWorkspace() {
             ))}
             <button
               className="button primary full"
-              disabled={!!busy || !files.length || !uploadSubject}
+              disabled={
+                addingSubject || !!busy || !files.length || !uploadSubject
+              }
             >
               {busy === "upload" ? (
                 <LoaderCircle className="spin" size={17} />

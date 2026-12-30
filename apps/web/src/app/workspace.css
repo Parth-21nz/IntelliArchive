@@ -91,12 +91,20 @@
   margin-top: 14px;
 }
 .studio-live nav h2 .add-subject {
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex: none;
+  height: 44px;
   min-height: 44px;
   width: 44px;
   padding: 0;
   color: var(--sub);
+}
+.studio-live nav h2 .add-subject:hover:not(:disabled),
+.studio-live nav h2 .add-subject:focus-visible {
+  background: var(--active);
+  color: var(--action);
 }
 .studio-live nav h2 svg {
   display: block;
@@ -794,5 +802,138 @@
   .workspace .modal[open]:has(.viewer-toolbar) {
     padding-block: 8px;
     height: 94dvh;
+  }
+}
+
+.workspace .upload-destination {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  margin: 12px 0 18px;
+  color: var(--sub);
+  font-size: 15px;
+  font-weight: 500;
+}
+.workspace .upload-destination button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 42px;
+  font-size: 14px;
+  padding: 0 7px;
+  border-radius: 9px;
+}
+.workspace .upload-destination button:hover,
+.workspace .modal .icon-button:hover {
+  background: var(--active);
+  color: var(--action);
+}
+.workspace .upload-destination select {
+  grid-column: 1/-1;
+  width: 100%;
+  min-width: 0;
+  background: var(--soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--rule);
+  text-overflow: ellipsis;
+}
+.workspace .subject-form .field-label {
+  margin-bottom: 12px;
+}
+.workspace .subject-form input {
+  min-width: 0;
+  font-size: 16px;
+}
+.workspace .subject-form input::placeholder {
+  color: var(--sub);
+}
+.workspace .subject-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.workspace .subject-actions .button {
+  padding: 0 14px;
+  min-height: 44px;
+}
+.workspace .subject-actions .button:only-child {
+  width: 100%;
+}
+.workspace .subject-form:has(+ form) {
+  margin-bottom: 16px;
+}
+.workspace .modal .icon-button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+.workspace .dropzone {
+  padding: 20px 12px;
+}
+.workspace .dropzone strong,
+.workspace .dropzone .text-button {
+  font-size: 15px;
+}
+.workspace .dropzone > small {
+  font-size: 13px;
+  line-height: 1.55;
+  margin-top: 12px;
+}
+.workspace .upload-file {
+  color: var(--ink);
+  border-color: var(--rule);
+  font-size: 14px;
+  padding: 8px 0;
+}
+.workspace .upload-file > span {
+  min-width: 0;
+}
+.workspace .upload-file small {
+  font-size: 12px;
+  color: var(--sub);
+}
+.studio-live nav i {
+  flex: none;
+}
+.studio-live nav button span {
+  min-width: 0;
+}
+.studio-live nav button:focus-visible {
+  outline-offset: -3px;
+}
+.studio-live .studio-bottom .theme-toggle {
+  width: 44px;
+  flex: none;
+}
+.studio-live .studio-bottom {
+  gap: 0;
+}
+.studio-live .ia-search button:hover {
+  color: var(--action);
+}
+body:has(.workspace .modal[open], .studio-live .st-open) {
+  overflow: hidden;
+}
+@media (max-width: 400px) {
+  .workspace .modal:has(.upload-destination, .subject-form) {
+    padding: 16px;
+  }
+  .workspace .subject-actions .button {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+  .workspace .upload-destination button {
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+  .workspace .upload-destination {
+    font-size: 14px;
   }
 }
